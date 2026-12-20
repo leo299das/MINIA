@@ -208,6 +208,8 @@ public class MiniaBridgePlugin extends Plugin {
 
         PackageManager pm = getContext().getPackageManager();
         String[] localRuntimes = new String[] {
+            "git.artdeell.mojo",
+            "git.artdeell.mojo.debug",
             "org.angelauramc.amethyst",
             "net.kdt.pojavlaunch",
             "net.kdt.pojavlaunch.debug",

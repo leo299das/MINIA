@@ -66,6 +66,8 @@ function rebrandRustExecutable(srcExePath, dstExePath) {
   const rules = [
     ['Rust based minecraft client', 'MINIA Rust Edition (Vulkan)'],
     ['Geist SemiBoldHorizonGeist Mono', 'Geist SemiBold MINIA Geist Mono'],
+    ['title_artworkHorizonwindow.create', 'title_artwork MINIA window.create'],
+    ['\x09/horizon)', '\x09/minia-r)'],
     ['Horizon \u2014 Minecraft', ' MINIA  \u2014 Minecraft'],
     ['Horizon renderer:', 'MINIA Gfx Engine:'],
     ['Horizon graphics', 'MINIA   graphics'],
@@ -73,7 +75,10 @@ function rebrandRustExecutable(srcExePath, dstExePath) {
     ['Horizon Launcher', 'MINIA   Launcher'],
     ['Horizon Extras', 'MINIA   Extras'],
     ['Horizon terrain', 'MINIA   terrain'],
+    ['Horizon passes', 'MINIA   passes'],
+    ['Horizon device', 'MINIA   device'],
     ['Horizon GPU', 'MINIA   GPU'],
+    ['Close Horizon to pause it', 'Close  MINIA  to pause it'],
     ['Horizon (play with friends)', 'MINIA   (play with friends)'],
     ['\x08Horizon ', '\x08MINIA - '],
     ['\x07Horizon', '\x07 MINIA '],
@@ -193,7 +198,7 @@ async function getHorizonReleaseInfo() {
   };
 }
 
-const REBRAND_VERSION = '2';
+const REBRAND_VERSION = '3';
 
 function ensureRebrandedBinary(horizonDir) {
   const found = findHorizonExecutables(horizonDir);
