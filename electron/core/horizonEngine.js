@@ -242,12 +242,12 @@ async function installHorizonRust(horizonDir, onProgress) {
   onProgress?.({ stage: 'Downloading MINIA Rust Edition (multi-stream)...', percent: 12 });
   const zipPath = path.join(horizonDir, info.assetName);
   await fastDownloadFile(info.downloadUrl, zipPath, {
-    sha256: expectedSha || undefined,
+    expectedSha256: expectedSha || undefined,
     expectedSize: info.sizeBytes || undefined,
-    connections: 12,
     onProgress: (p) => {
+      const mb = ((p.receivedBytes || 0) / 1048576).toFixed(1);
       onProgress?.({
-        stage: `Downloading MINIA Rust Edition (${Math.round((p.downloaded / 1048576) * 10) / 10} MB)...`,
+        stage: `Downloading MINIA Rust Edition (${mb} MB)...`,
         percent: 12 + Math.round((p.percent || 0) * 0.65)
       });
     }
@@ -285,30 +285,71 @@ function checkPreparedResources(prepareExePath, rootDir, resourcesDir) {
   });
 }
 
-async function ensureMojangFilesForRust({ sharedDir, versionId = '26.3', onProgress, onLog }) {
-  onProgress?.({ stage: `Checking Mojang ${versionId} game files for Rust prep...`, percent: 10 });
-  const versionJson = await getMojangVersionJson(versionId, sharedDir);
+function fileSha1(filePath) {
+  if (!fs.existsSync(filePath)) return '';
+  return require('crypto').createHash('sha1').update(fs.readFileSync(filePath)).digest('hex').toLowerCase();
+}
+
+function readResearchLock(rootDir) {
+  try {
+    const lockPath = path.join(rootDir, 'research-lock.json');
+    if (fs.existsSync(lockPath)) {
+      return JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+async function ensureMojangFilesForRust({ rootDir, sharedDir, versionId = '26.3', onProgress, onLog }) {
+  onProgress?.({ stage: `Checking Mojang ${versionId} manifest & game files...`, percent: 10 });
   const versionDir = path.join(sharedDir, 'versions', versionId);
   fs.mkdirSync(versionDir, { recursive: true });
   const versionJsonPath = path.join(versionDir, `${versionId}.json`);
   const clientJarPath = path.join(versionDir, `${versionId}.jar`);
   const serverJarPath = path.join(versionDir, `${versionId}-server.jar`);
 
+  const lock = readResearchLock(rootDir);
+  const pinnedSha1 = (lock?.minecraft?.version === versionId && lock.minecraft.manifest_sha1)
+    ? lock.minecraft.manifest_sha1
+    : (versionId === '26.3' ? '11f1aefe473eefba0af62e3286c33b692807b2eb' : '');
+  const acceptedShas = new Set([
+    ...(pinnedSha1 ? [pinnedSha1.toLowerCase()] : []),
+    ...((lock?.minecraft?.accepted_manifest_sha1 || []).map((s) => String(s).toLowerCase()))
+  ]);
+
+  let versionJson;
+  const currentSha = fileSha1(versionJsonPath);
+  if (pinnedSha1 && (!currentSha || (acceptedShas.size && !acceptedShas.has(currentSha)))) {
+    const pinnedUrl = `https://piston-meta.mojang.com/v1/packages/${pinnedSha1}/${versionId}.json`;
+    onLog?.(`[MINIA Rust] Fetching verified raw Mojang ${versionId}.json (${pinnedSha1.slice(0, 8)})...`);
+    await fastDownloadFile(pinnedUrl, versionJsonPath, {
+      expectedSha1: pinnedSha1,
+      fastCheck: false,
+      allowParallel: false
+    });
+  }
+
+  versionJson = fs.existsSync(versionJsonPath)
+    ? JSON.parse(fs.readFileSync(versionJsonPath, 'utf8'))
+    : await getMojangVersionJson(versionId, sharedDir);
+
   const jobs = [];
   if (versionJson.downloads?.client?.url) {
     jobs.push({
       url: versionJson.downloads.client.url,
-      destPath: clientJarPath,
+      dest: clientJarPath,
       sha1: versionJson.downloads.client.sha1,
-      expectedSize: versionJson.downloads.client.size
+      size: versionJson.downloads.client.size || 0
     });
   }
   if (versionJson.downloads?.server?.url) {
     jobs.push({
       url: versionJson.downloads.server.url,
-      destPath: serverJarPath,
+      dest: serverJarPath,
       sha1: versionJson.downloads.server.sha1,
-      expectedSize: versionJson.downloads.server.size
+      size: versionJson.downloads.server.size || 0
     });
   }
 
@@ -320,9 +361,9 @@ async function ensureMojangFilesForRust({ sharedDir, versionId = '26.3', onProgr
       if (rel) {
         jobs.push({
           url: art.url,
-          destPath: path.join(sharedDir, 'libraries', rel),
-          sha1: art.sha1,
-          expectedSize: art.size
+          dest: path.join(sharedDir, 'libraries', rel),
+          sha1: art.sha1 || '',
+          size: art.size || 0
         });
       }
     }
@@ -331,10 +372,17 @@ async function ensureMojangFilesForRust({ sharedDir, versionId = '26.3', onProgr
   const assetIndexId = versionJson.assetIndex?.id || versionJson.assets || versionId;
   const assetIndexPath = path.join(sharedDir, 'assets', 'indexes', `${assetIndexId}.json`);
   if (versionJson.assetIndex?.url) {
+    const acceptedAssetShas = new Set([
+      ...(versionJson.assetIndex.sha1 ? [versionJson.assetIndex.sha1.toLowerCase()] : []),
+      ...((lock?.minecraft?.accepted_asset_index_sha1 || []).map((s) => String(s).toLowerCase()))
+    ]);
+    const curAssetSha = fileSha1(assetIndexPath);
+    const needRawIndex = !curAssetSha || (acceptedAssetShas.size && !acceptedAssetShas.has(curAssetSha));
     await fastDownloadFile(versionJson.assetIndex.url, assetIndexPath, {
-      sha1: versionJson.assetIndex.sha1,
-      expectedSize: versionJson.assetIndex.size,
-      fastCheck: true
+      expectedSha1: versionJson.assetIndex.sha1,
+      expectedSize: versionJson.assetIndex.size || 0,
+      fastCheck: !needRawIndex,
+      allowParallel: false
     });
   }
 
@@ -344,33 +392,23 @@ async function ensureMojangFilesForRust({ sharedDir, versionId = '26.3', onProgr
       const prefix = obj.hash.slice(0, 2);
       jobs.push({
         url: `https://resources.download.minecraft.net/${prefix}/${obj.hash}`,
-        destPath: path.join(sharedDir, 'assets', 'objects', prefix, obj.hash),
+        dest: path.join(sharedDir, 'assets', 'objects', prefix, obj.hash),
         sha1: obj.hash,
-        expectedSize: obj.size
+        size: obj.size || 0
       });
     }
   }
 
-  onLog?.(`[MINIA Rust] Verifying ${jobs.length} Mojang ${versionId} files...`);
-  await runFastPool(
-    jobs,
-    async (job) => {
-      await fastDownloadFile(job.url, job.destPath, {
-        sha1: job.sha1,
-        expectedSize: job.expectedSize,
-        fastCheck: true
+  onLog?.(`[MINIA Rust] Syncing ${jobs.length} Mojang ${versionId} files...`);
+  await runFastPool(jobs, 36, (done, total, speedMBps) => {
+    if (done === total || done % 250 === 0) {
+      const spd = speedMBps > 0 ? ` • ${speedMBps} MB/s` : '';
+      onProgress?.({
+        stage: `Syncing Minecraft ${versionId} resources (${done}/${total})${spd}...`,
+        percent: 15 + Math.round((done / Math.max(1, total)) * 45)
       });
-    },
-    36,
-    (done, total) => {
-      if (done === total || done % 250 === 0) {
-        onProgress?.({
-          stage: `Syncing Minecraft ${versionId} resources (${done}/${total})...`,
-          percent: 15 + Math.round((done / Math.max(1, total)) * 45)
-        });
-      }
     }
-  );
+  });
 
   return {
     versionJsonPath,
@@ -408,16 +446,21 @@ async function ensureHorizonResourcesPrepared({
   }
 
   onLog?.(`[MINIA Rust] Running one-time resource prep for Minecraft ${versionId}...`);
-  const mojangFiles = await ensureMojangFilesForRust({ sharedDir, versionId, onProgress, onLog });
+  const mojangFiles = await ensureMojangFilesForRust({ rootDir, sharedDir, versionId, onProgress, onLog });
 
   onProgress?.({ stage: `Checking Java ${mojangFiles.requiredJavaMajor} for resource prep...`, percent: 62 });
   const javaRuntime = await ensureCompatibleJava(
     runtimes,
     mojangFiles.requiredJavaMajor,
     runtimesDir,
-    (p) => onProgress?.({ stage: p.stage, percent: 62 + Math.round((p.percent || 0) * 0.14) })
+    {
+      exactOnly: true,
+      onProgress: (p) => onProgress?.({ stage: p.stage, percent: 62 + Math.round((p.percent || 0) * 0.12) }),
+      onLog
+    }
   );
   const javaHome = path.dirname(path.dirname(javaRuntime.path));
+  onProgress?.({ stage: `Building MINIA Rust ${versionId} resource cache...`, percent: 74 });
 
   fs.mkdirSync(activeResourcesDir, { recursive: true });
   const args = [

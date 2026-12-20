@@ -155,11 +155,13 @@ export default function App() {
     setLaunchSheet((prev) => ({
       ...prev,
       ready: Boolean(res.launched),
-      title: res.launched ? 'MINIA Instance Prepared' : 'Session Ready',
+      title: res.launched ? 'MINIA Game Launched' : 'Files Synced (Runtime Required)',
       logs: [
         ...(prev?.logs || []),
         `[MINIA Storage] Synced options.txt, minia-client.cfg & servers.txt -> ${res.instancePath || cfgRes.path}`,
-        `[MINIA Ready] Renderer: ${String(activeProfile.renderer || 'gl4es').toUpperCase()} | Player: ${activeAccount.username}`
+        res.launched
+          ? `[MINIA Launch] Handed off to Android runtime (${res.package || activeProfile.renderer})`
+          : '[MINIA Info] Profile configs, mods & Mojang JAR queued/saved locally. Full 3D gameplay inside this APK requires a compiled ARM64 OpenJDK/LWJGL/Vulkan Android game runtime on your device.'
       ]
     }));
   };
@@ -324,7 +326,16 @@ export default function App() {
             justifyContent: 'center'
           }}
         >
-          <div className="m-card m-card-accent" style={{ width: '100%', maxWidth: 560, borderRadius: '18px 18px 0 0', background: '#0b1018' }}>
+          <div
+            className="m-card m-card-accent"
+            style={{
+              width: '100%',
+              maxWidth: 560,
+              borderRadius: '18px 18px 0 0',
+              background: '#0b1018',
+              paddingBottom: 'max(34px, calc(env(safe-area-inset-bottom) + 24px))'
+            }}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <span style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7, fontSize: 14 }}>
                 {launchSheet.ready ? (

@@ -116,9 +116,10 @@ async function getMojangVersionJson(mcVersion, sharedDir) {
   }
   const res = await fetch(entry.url);
   if (!res.ok) throw new Error(`Failed to fetch version JSON for ${mcVersion}: HTTP ${res.status}`);
-  const json = await res.json();
+  const rawText = await res.text();
+  const json = JSON.parse(rawText);
   fs.mkdirSync(path.dirname(versionJsonPath), { recursive: true });
-  fs.writeFileSync(versionJsonPath, JSON.stringify(json, null, 2), 'utf8');
+  fs.writeFileSync(versionJsonPath, rawText, 'utf8');
   return json;
 }
 

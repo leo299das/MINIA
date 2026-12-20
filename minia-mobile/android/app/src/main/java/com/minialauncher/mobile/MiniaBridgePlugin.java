@@ -3,6 +3,8 @@ package com.minialauncher.mobile;
 import android.app.ActivityManager;
 import android.app.DownloadManager;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import com.getcapacitor.JSArray;
@@ -204,9 +206,35 @@ public class MiniaBridgePlugin extends Plugin {
         boolean hasOptions = new File(baseDir, "options.txt").exists();
         boolean hasClientCfg = new File(baseDir, "minia-client.cfg").exists();
 
+        PackageManager pm = getContext().getPackageManager();
+        String[] localRuntimes = new String[] {
+            "org.angelauramc.amethyst",
+            "net.kdt.pojavlaunch",
+            "net.kdt.pojavlaunch.debug",
+            "com.mojang.minecraftpe"
+        };
+        for (String pkg : localRuntimes) {
+            Intent launchIntent = pm.getLaunchIntentForPackage(pkg);
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                launchIntent.putExtra("minia_username", username);
+                launchIntent.putExtra("minia_server", serverAddress);
+                getContext().startActivity(launchIntent);
+
+                JSObject launchedObj = new JSObject();
+                launchedObj.put("launched", true);
+                launchedObj.put("mode", "android-installed-runtime");
+                launchedObj.put("package", pkg);
+                launchedObj.put("instancePath", baseDir.getAbsolutePath());
+                launchedObj.put("configsReady", hasOptions && hasClientCfg);
+                call.resolve(launchedObj);
+                return;
+            }
+        }
+
         JSObject session = new JSObject();
-        session.put("launched", true);
-        session.put("mode", "minia-mobile-runtime");
+        session.put("launched", false);
+        session.put("reason", "no-native-runtime");
         session.put("edition", edition);
         session.put("profileId", profileId);
         session.put("profileName", profileName);
