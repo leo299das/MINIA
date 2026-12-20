@@ -32,13 +32,12 @@ for FILE in MINIA-Launcher-Portable-1.0.0.exe MINIA-Launcher-Setup-1.0.0.exe MIN
   fi
 done
 
-echo "==> Configuring Nginx for www.minemc.sbs..."
+echo "==> Configuring Nginx on port 8080 for Cloudflare Tunnel (www.minemc.sbs)..."
 cp "$INSTALL_DIR/deploy/nginx-minemc.sbs.conf" /etc/nginx/sites-available/minemc.sbs
 ln -sf /etc/nginx/sites-available/minemc.sbs /etc/nginx/sites-enabled/minemc.sbs
-rm -f /etc/nginx/sites-enabled/default
 
 nginx -t
 systemctl enable nginx
 systemctl restart nginx
 
-echo "DONE! Website configured for http://www.minemc.sbs (Cloudflare proxied)."
+echo "DONE! Nginx listening on 127.0.0.1:8080 for https://www.minemc.sbs (Cloudflare Tunnel)."
