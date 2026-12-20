@@ -41,4 +41,14 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <queries>
+        <package android:name="git.artdeell.mojo.pub" />
+        <package android:name="git.artdeell.mojo" />
+        <package android:name="git.artdeell.mojo.debug" />
+        <package android:name="org.angelauramc.amethyst" />
+        <package android:name="net.kdt.pojavlaunch" />
+        <package android:name="net.kdt.pojavlaunch.debug" />
+        <package android:name="com.mojang.minecraftpe" />
+    </queries>
 </manifest>

@@ -92,8 +92,12 @@ public class MiniaBridgePlugin extends Plugin {
         String clientJarUrl = call.getString("clientJarUrl", "");
 
         try {
+            String safeId = (profileId == null || profileId.trim().isEmpty())
+                ? "default"
+                : profileId.replaceAll("[^a-zA-Z0-9._-]", "_");
+            String safeVer = versionId.replaceAll("[^a-zA-Z0-9._-]", "_");
             File baseDir = getInstanceDir(profileId);
-            File verDir = new File(baseDir, "versions/" + versionId.replaceAll("[^a-zA-Z0-9._-]", "_"));
+            File verDir = new File(baseDir, "versions/" + safeVer);
             if (!verDir.exists()) {
                 verDir.mkdirs();
             }
@@ -110,7 +114,7 @@ public class MiniaBridgePlugin extends Plugin {
                         DownloadManager.Request req = new DownloadManager.Request(Uri.parse(clientJarUrl));
                         req.setTitle("MINIA Engine: " + versionId);
                         req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
-                        req.setDestinationUri(Uri.fromFile(jarFile));
+                        req.setDestinationInExternalFilesDir(getContext(), "MINIA/instances/" + safeId + "/versions/" + safeVer, versionId + ".jar");
                         dm.enqueue(req);
                         queuedDownload = true;
                     }
@@ -168,17 +172,21 @@ public class MiniaBridgePlugin extends Plugin {
             return;
         }
         try {
+            String safeId = (profileId == null || profileId.trim().isEmpty())
+                ? "default"
+                : profileId.replaceAll("[^a-zA-Z0-9._-]", "_");
             File baseDir = getInstanceDir(profileId);
             File targetDir = new File(baseDir, subdir);
             if (!targetDir.exists()) {
                 targetDir.mkdirs();
             }
-            File outFile = new File(targetDir, filename.replaceAll("[/\\\\]", "_"));
+            String cleanName = filename.replaceAll("[/\\\\]", "_");
+            File outFile = new File(targetDir, cleanName);
             DownloadManager dm = (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);
             DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
             req.setTitle("MINIA: " + filename);
             req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            req.setDestinationUri(Uri.fromFile(outFile));
+            req.setDestinationInExternalFilesDir(getContext(), "MINIA/instances/" + safeId + "/" + subdir, cleanName);
             if (dm != null) {
                 dm.enqueue(req);
             }
@@ -207,14 +215,17 @@ public class MiniaBridgePlugin extends Plugin {
         boolean hasClientCfg = new File(baseDir, "minia-client.cfg").exists();
 
         PackageManager pm = getContext().getPackageManager();
-        String[] localRuntimes = new String[] {
-            "git.artdeell.mojo",
-            "git.artdeell.mojo.debug",
-            "org.angelauramc.amethyst",
-            "net.kdt.pojavlaunch",
-            "net.kdt.pojavlaunch.debug",
-            "com.mojang.minecraftpe"
-        };
+        String[] localRuntimes = !"rust".equals(edition)
+            ? new String[] {
+                "git.artdeell.mojo.pub",
+                "git.artdeell.mojo",
+                "git.artdeell.mojo.debug",
+                "org.angelauramc.amethyst",
+                "net.kdt.pojavlaunch",
+                "net.kdt.pojavlaunch.debug",
+                "com.mojang.minecraftpe"
+            }
+            : new String[] {};
         for (String pkg : localRuntimes) {
             Intent launchIntent = pm.getLaunchIntentForPackage(pkg);
             if (launchIntent != null) {

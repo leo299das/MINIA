@@ -67,6 +67,8 @@ function rebrandRustExecutable(srcExePath, dstExePath) {
     ['Rust based minecraft client', 'MINIA Rust Edition (Vulkan)'],
     ['Geist SemiBoldHorizonGeist Mono', 'Geist SemiBold MINIA Geist Mono'],
     ['title_artworkHorizonwindow.create', 'title_artwork MINIA window.create'],
+    ['HorizonNative', ' MINIA Native'],
+    ['HorizonLudovic', ' MINIA Ludovic'],
     ['\x09/horizon)', '\x09/minia-r)'],
     ['Horizon \u2014 Minecraft', ' MINIA  \u2014 Minecraft'],
     ['Horizon renderer:', 'MINIA Gfx Engine:'],
@@ -198,7 +200,7 @@ async function getHorizonReleaseInfo() {
   };
 }
 
-const REBRAND_VERSION = '3';
+const REBRAND_VERSION = '4';
 
 function ensureRebrandedBinary(horizonDir) {
   const found = findHorizonExecutables(horizonDir);
@@ -581,6 +583,57 @@ function syncHorizonConfig(instanceDir, clientFeatures = {}) {
   return cfgPath;
 }
 
+function brandRustWindow(pid, horizonDir, titleText = 'MINIA Rust Edition (26.3)') {
+  if (process.platform !== 'win32' || !pid) return null;
+  try {
+    const srcIco = path.join(__dirname, '..', '..', 'build', 'icon.ico');
+    const dstIco = path.join(horizonDir, 'minia.ico');
+    if (fs.existsSync(srcIco) && !fs.existsSync(dstIco)) {
+      fs.copyFileSync(srcIco, dstIco);
+    }
+    const icoPath = fs.existsSync(dstIco) ? dstIco.replace(/'/g, "''") : '';
+    const safeTitle = String(titleText).replace(/'/g, "''");
+    const icoSmExpr = icoPath ? `[MiniaWinBrand]::LoadImageW([IntPtr]::Zero, '${icoPath}', 1, 16, 16, 0x0010)` : '[IntPtr]::Zero';
+    const icoLgExpr = icoPath ? `[MiniaWinBrand]::LoadImageW([IntPtr]::Zero, '${icoPath}', 1, 32, 32, 0x0010)` : '[IntPtr]::Zero';
+    const psScript = `
+$pidTarget = ${Number(pid)}
+$code = @"
+using System;
+using System.Runtime.InteropServices;
+public class MiniaWinBrand {
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool SetWindowTextW(IntPtr hWnd, string text);
+  [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr LoadImageW(IntPtr hInst, string name, uint type, int cx, int cy, uint load);
+}
+"@
+Add-Type -TypeDefinition $code -ErrorAction SilentlyContinue
+$icoSm = ${icoSmExpr}
+$icoLg = ${icoLgExpr}
+for ($i = 0; $i -lt 90; $i++) {
+  $proc = Get-Process -Id $pidTarget -ErrorAction SilentlyContinue
+  if (-not $proc) { break }
+  $proc.Refresh()
+  $hwnd = $proc.MainWindowHandle
+  if ($hwnd -ne [IntPtr]::Zero) {
+    if ($proc.MainWindowTitle -ne '${safeTitle}') {
+      [MiniaWinBrand]::SetWindowTextW($hwnd, '${safeTitle}') | Out-Null
+    }
+    if ($icoSm -ne [IntPtr]::Zero) { [MiniaWinBrand]::SendMessage($hwnd, 0x0080, [IntPtr]0, $icoSm) | Out-Null }
+    if ($icoLg -ne [IntPtr]::Zero) { [MiniaWinBrand]::SendMessage($hwnd, 0x0080, [IntPtr]1, $icoLg) | Out-Null }
+  }
+  Start-Sleep -Milliseconds 350
+}
+`;
+    const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
+    return spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded], {
+      stdio: 'ignore',
+      windowsHide: true
+    });
+  } catch {
+    return null;
+  }
+}
+
 async function launchHorizonRust({
   horizonDir,
   profile,
@@ -658,6 +711,7 @@ async function launchHorizonRust({
     env,
     windowsHide: false
   });
+  const brandHelper = brandRustWindow(child.pid, horizonDir, `MINIA Rust Edition (${versionId})`);
 
   child.stdout?.on('data', (d) => {
     d.toString().split(/\r?\n/).forEach((l) => l && onLog?.(sanitizeEngineMessage(l)));
@@ -666,6 +720,7 @@ async function launchHorizonRust({
     d.toString().split(/\r?\n/).forEach((l) => l && onLog?.(sanitizeEngineMessage(l)));
   });
   child.on('exit', (code, signal) => {
+    try { brandHelper?.kill(); } catch {}
     onExit?.({
       code,
       signal,
