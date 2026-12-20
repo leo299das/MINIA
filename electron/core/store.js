@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
+const { MARKET_ITEMS, DEFAULT_UNLOCKED, verifyOrderCode } = require('./marketCatalog');
 
 /**
  * Generates a deterministic Mojang-compatible offline UUIDv3 for a local username.
@@ -37,8 +38,15 @@ class LauncherStore {
     return {
       settings: {
         gameDir: path.join(this.baseDir, 'gamedata'),
-        theme: 'overworld', // overworld | nether | end | deepdark
-        backgroundImage: 'minemc-2.jpg', // minemc-1.jpg .. minemc-5.jpg | none
+        theme: 'overworld', // overworld | nether | end | deepdark | custom
+        accentColor: '', // optional custom hex override e.g. #10b981
+        backgroundType: 'preset', // preset | custom | solid
+        backgroundPreset: 'voxel-aurora', // voxel-aurora | cyber-grid | nether-ember | end-crystal | sculk-pulse | dark-obsidian
+        customBackgroundPath: '',
+        backgroundBlur: 0,
+        backgroundOpacity: 90,
+        backgroundMotion: true,
+        backgroundImage: 'none', // deprecated MineMC default removed
         particlesEnabled: false,
         animationsEnabled: true,
         closeOnLaunch: false,
@@ -46,7 +54,9 @@ class LauncherStore {
         showHistorical: false,
         defaultJavaPath: '',
         concurrentDownloads: 36,
-        language: 'en'
+        language: 'en',
+        discordRpcEnabled: true,
+        discordClientId: ''
       },
       clientFeatures: {
         // Horizon Graphics & Engine
@@ -100,6 +110,11 @@ class LauncherStore {
         }
       ],
       activeAccountId: 'acc-default',
+      market: {
+        coins: 150,
+        unlockedItems: [...DEFAULT_UNLOCKED],
+        redeemedCodes: []
+      },
       profiles: [
         {
           id: 'prof-fps-latest',
@@ -237,12 +252,28 @@ class LauncherStore {
           ? existingProfiles
           : [...existingProfiles, defaults.profiles.find((p) => p.edition === 'rust')].filter(Boolean);
 
+        const mergedSettings = { ...defaults.settings, ...(parsed.settings || {}) };
+        if (/^minemc-/i.test(String(mergedSettings.backgroundImage || ''))) {
+          mergedSettings.backgroundImage = 'none';
+          if (!parsed.settings?.backgroundType) {
+            mergedSettings.backgroundType = 'preset';
+            mergedSettings.backgroundPreset = mergedSettings.backgroundPreset || 'voxel-aurora';
+          }
+        }
+
         return {
           ...defaults,
           ...parsed,
-          settings: { ...defaults.settings, ...(parsed.settings || {}) },
+          settings: mergedSettings,
           clientFeatures: { ...defaults.clientFeatures, ...(parsed.clientFeatures || {}) },
           accounts: Array.isArray(parsed.accounts) && parsed.accounts.length ? parsed.accounts : defaults.accounts,
+          market: {
+            coins: typeof parsed.market?.coins === 'number' ? parsed.market.coins : defaults.market.coins,
+            unlockedItems: Array.from(
+              new Set([...DEFAULT_UNLOCKED, ...(Array.isArray(parsed.market?.unlockedItems) ? parsed.market.unlockedItems : [])])
+            ),
+            redeemedCodes: Array.isArray(parsed.market?.redeemedCodes) ? parsed.market.redeemedCodes : []
+          },
           profiles: mergedProfiles,
           servers: mergedServers
         };
@@ -321,6 +352,41 @@ class LauncherStore {
     return account;
   }
 
+  upsertMicrosoftAccount({ username, uuid, accessToken, refreshToken, expiresAt, xuid = '0', skinUrl = '' }) {
+    const cleanName = String(username || '').trim().slice(0, 16);
+    const dashedUuid = String(uuid || '').trim();
+    if (!cleanName || !dashedUuid) {
+      throw new Error('Microsoft account missing username or UUID.');
+    }
+    const accountId = `msa-${dashedUuid.replace(/-/g, '')}`;
+    const idx = this.data.accounts.findIndex(
+      (a) => a.id === accountId || (a.type === 'microsoft' && a.uuid === dashedUuid)
+    );
+    const record = {
+      id: accountId,
+      username: cleanName,
+      uuid: dashedUuid,
+      type: 'microsoft',
+      accessToken,
+      refreshToken: refreshToken || '',
+      expiresAt: expiresAt || Date.now() + 86400000,
+      xuid: String(xuid || '0'),
+      skinUrl: skinUrl || '',
+      skinPreset: 'steve',
+      customSkinPath: '',
+      createdAt: idx !== -1 ? this.data.accounts[idx].createdAt : Date.now(),
+      lastSignedInAt: Date.now()
+    };
+    if (idx !== -1) {
+      this.data.accounts[idx] = { ...this.data.accounts[idx], ...record };
+    } else {
+      this.data.accounts.push(record);
+    }
+    this.data.activeAccountId = accountId;
+    this.saveData();
+    return record;
+  }
+
   updateAccount(id, patch) {
     const idx = this.data.accounts.findIndex((a) => a.id === id);
     if (idx === -1) throw new Error('Account not found.');
@@ -333,7 +399,12 @@ class LauncherStore {
       ...current,
       ...patch,
       username: nextUsername,
-      uuid: patch.username ? generateOfflineUUID(nextUsername) : current.uuid
+      uuid:
+        current.type === 'microsoft'
+          ? current.uuid
+          : patch.username
+            ? generateOfflineUUID(nextUsername)
+            : current.uuid
     };
     this.saveData();
     return this.data.accounts[idx];
@@ -358,6 +429,42 @@ class LauncherStore {
     this.data.activeAccountId = id;
     this.saveData();
     return this.data;
+  }
+
+  purchaseMarketItemWithCoins(itemId) {
+    const item = MARKET_ITEMS.find((i) => i.id === itemId);
+    if (!item) throw new Error('Marketplace item not found.');
+    const mkt = this.data.market || { coins: 150, unlockedItems: [...DEFAULT_UNLOCKED], redeemedCodes: [] };
+    if (mkt.unlockedItems.includes(item.id)) {
+      throw new Error(`You already own "${item.name}".`);
+    }
+    if ((mkt.coins || 0) < item.priceCoins) {
+      throw new Error(`Not enough MINIA Coins (need ${item.priceCoins}, you have ${mkt.coins || 0}). Purchase on the Store or redeem an order code!`);
+    }
+    const grants = [item.id, ...(item.unlocks || [])];
+    mkt.coins = (mkt.coins || 0) - item.priceCoins;
+    mkt.unlockedItems = Array.from(new Set([...mkt.unlockedItems, ...grants]));
+    this.data.market = mkt;
+    this.saveData();
+    return { item, state: this.data };
+  }
+
+  redeemMarketOrderCode(rawCode) {
+    const verified = verifyOrderCode(rawCode);
+    if (!verified) {
+      throw new Error('Invalid MINIA Market order key. Check the code from your receipt.');
+    }
+    const mkt = this.data.market || { coins: 150, unlockedItems: [...DEFAULT_UNLOCKED], redeemedCodes: [] };
+    if (mkt.redeemedCodes.includes(verified.code)) {
+      throw new Error('This order key has already been redeemed.');
+    }
+    const grants = [verified.item.id, ...(verified.item.unlocks || [])];
+    mkt.unlockedItems = Array.from(new Set([...mkt.unlockedItems, ...grants]));
+    mkt.redeemedCodes = [...mkt.redeemedCodes, verified.code];
+    mkt.coins = (mkt.coins || 0) + 50;
+    this.data.market = mkt;
+    this.saveData();
+    return { item: verified.item, bonusCoins: 50, state: this.data };
   }
 
   // Profiles

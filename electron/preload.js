@@ -13,12 +13,15 @@ contextBridge.exposeInMainWorld('maniaAPI', {
   updateClientFeatures: (patch) => ipcRenderer.invoke('store:updateClientFeatures', patch),
   getSystemStats: () => ipcRenderer.invoke('system:getStats'),
 
-  // Local Accounts
+  // Accounts (Local + Microsoft)
   addAccount: (payload) => ipcRenderer.invoke('accounts:add', payload),
   updateAccount: (id, patch) => ipcRenderer.invoke('accounts:update', { id, patch }),
   deleteAccount: (id) => ipcRenderer.invoke('accounts:delete', id),
   setActiveAccount: (id) => ipcRenderer.invoke('accounts:setActive', id),
+  signInMicrosoft: () => ipcRenderer.invoke('accounts:signInMicrosoft'),
+  refreshMicrosoftAccount: (id) => ipcRenderer.invoke('accounts:refreshMicrosoft', id),
   pickSkinFile: () => ipcRenderer.invoke('dialog:pickSkinFile'),
+  pickBackgroundImage: () => ipcRenderer.invoke('dialog:pickBackgroundImage'),
   readFileDataUrl: (filePath) => ipcRenderer.invoke('fs:readFileDataUrl', filePath),
 
   // Profiles & Versions
@@ -74,6 +77,21 @@ contextBridge.exposeInMainWorld('maniaAPI', {
   listWorlds: (profileId) => ipcRenderer.invoke('extras:listWorlds', profileId),
   backupWorld: (profileId, worldName) => ipcRenderer.invoke('extras:backupWorld', { profileId, worldName }),
   openPathInExplorer: (targetPath) => ipcRenderer.invoke('fs:openInExplorer', targetPath),
+
+  // MINIA PvP Custom Resource Pack & Market
+  getPvpPackStatus: (profileId) => ipcRenderer.invoke('pvpPack:getStatus', profileId),
+  installMiniaPvpPack: (profileId, variantId, enableNow = true) =>
+    ipcRenderer.invoke('pvpPack:install', { profileId, variantId, enableNow }),
+  toggleMiniaPvpPack: (profileId, variantId, enable) =>
+    ipcRenderer.invoke('pvpPack:toggle', { profileId, variantId, enable }),
+  getMarketCatalog: () => ipcRenderer.invoke('market:catalog'),
+  purchaseMarketCoins: (itemId) => ipcRenderer.invoke('market:purchaseCoins', itemId),
+  redeemMarketCode: (code) => ipcRenderer.invoke('market:redeemCode', code),
+  openExternalUrl: (url) => ipcRenderer.invoke('shell:openExternal', url),
+
+  // Discord Rich Presence
+  getDiscordStatus: () => ipcRenderer.invoke('discord:getStatus'),
+  reconnectDiscord: () => ipcRenderer.invoke('discord:reconnect'),
 
   // Event Subscriptions
   onLaunchProgress: (cb) => {

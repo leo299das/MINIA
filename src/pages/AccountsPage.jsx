@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
-import { UserPlus, Trash2, CheckCircle2, ImagePlus, Shield } from 'lucide-react';
+import {
+  UserPlus,
+  Trash2,
+  CheckCircle2,
+  ImagePlus,
+  Shield,
+  ShieldCheck,
+  LogIn,
+  RefreshCw,
+  Loader2,
+  Sparkles
+} from 'lucide-react';
 import SkinAvatar from '../components/SkinAvatar';
 
 const SKIN_PRESETS = [
@@ -13,26 +24,29 @@ const SKIN_PRESETS = [
 export default function AccountsPage({
   state,
   activeAccount,
+  signingInMsa,
+  onSignInMicrosoft,
   onRefreshState,
   notify
 }) {
   const [username, setUsername] = useState('');
   const [skinPreset, setSkinPreset] = useState('steve');
   const [customSkinPath, setCustomSkinPath] = useState('');
+  const [refreshingId, setRefreshingId] = useState(null);
 
   const handlePickSkin = async () => {
     const file = await window.maniaAPI.pickSkinFile();
     if (file) setCustomSkinPath(file);
   };
 
-  const handleCreate = async (e) => {
+  const handleCreateLocal = async (e) => {
     e.preventDefault();
     try {
       const next = await window.maniaAPI.addAccount({ username, skinPreset, customSkinPath });
       onRefreshState(next);
       setUsername('');
       setCustomSkinPath('');
-      notify(`Created local account "${username}"!`, 'success');
+      notify(`Created offline account "${username}"!`, 'success');
     } catch (err) {
       notify(err.message, 'error');
     }
@@ -41,7 +55,7 @@ export default function AccountsPage({
   const handleSelect = async (id) => {
     const next = await window.maniaAPI.setActiveAccount(id);
     onRefreshState(next);
-    notify('Switched active local account.', 'info');
+    notify('Switched active account.', 'info');
   };
 
   const handleDelete = async (id) => {
@@ -51,6 +65,19 @@ export default function AccountsPage({
       notify('Account removed.', 'info');
     } catch (err) {
       notify(err.message, 'error');
+    }
+  };
+
+  const handleRefreshMsa = async (id) => {
+    setRefreshingId(id);
+    try {
+      const next = await window.maniaAPI.refreshMicrosoftAccount(id);
+      onRefreshState(next);
+      notify('Refreshed Microsoft session & skin!', 'success');
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setRefreshingId(null);
     }
   };
 
@@ -70,66 +97,137 @@ export default function AccountsPage({
   return (
     <div className="animate-page" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div>
-        <h2 className="page-title">Local Accounts</h2>
+        <h2 className="page-title">Accounts &amp; Microsoft Sign-In</h2>
         <p className="page-subtitle">
-          Create &amp; switch offline Java Edition accounts with deterministic UUIDs and custom skin avatars.
+          Sign in with your Microsoft Xbox account for premium online servers, or create local offline profiles.
         </p>
       </div>
 
-      {/* Add Account Form */}
-      <form
-        onSubmit={handleCreate}
-        className="glass-card"
-        style={{ padding: 20, borderColor: 'var(--border-glow)', display: 'flex', flexDirection: 'column', gap: 14 }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15 }}>
-          <UserPlus size={17} style={{ color: 'var(--accent-bright)' }} /> Create Local Offline Account
+      {/* Top Split: Microsoft Premium Sign-In + Create Local Offline */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: 16 }}>
+        {/* Microsoft Sign-In Hero Card */}
+        <div
+          className="gaming-hero"
+          style={{
+            padding: 22,
+            borderColor: 'rgba(56, 189, 248, 0.4)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: 16
+          }}
+        >
+          <div style={{ position: 'relative', zIndex: 2 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <span className="badge badge-msa">
+                <ShieldCheck size={12} /> Official Microsoft OAuth
+              </span>
+              <span className="badge">Xbox Live + Java Edition</span>
+            </div>
+
+            <div style={{ fontSize: 20, fontWeight: 800, color: '#ffffff' }}>
+              Sign In with Microsoft
+            </div>
+            <p style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 6, lineHeight: 1.5 }}>
+              Connect your official Microsoft account (or Xbox Game Pass) to join premium online-mode servers
+              with your real UUID, Mojang skin, and capes.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={signingInMsa}
+            onClick={onSignInMicrosoft}
+            className="btn-mc-play"
+            style={{
+              position: 'relative',
+              zIndex: 2,
+              width: '100%',
+              background: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 65%, #0369a1 100%)',
+              color: '#031321',
+              boxShadow: '0 4px 0 #075985, 0 12px 28px -6px rgba(56, 189, 248, 0.42)'
+            }}
+          >
+            {signingInMsa ? (
+              <>
+                <Loader2 size={16} className="animate-spin" /> Waiting for Microsoft Login...
+              </>
+            ) : (
+              <>
+                <LogIn size={16} /> Sign In with Microsoft Account
+              </>
+            )}
+          </button>
         </div>
 
-        <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-          <SkinAvatar preset={skinPreset} customSkinPath={customSkinPath} size={64} />
+        {/* Add Offline Account Card */}
+        <form
+          onSubmit={handleCreateLocal}
+          className="glass-card"
+          style={{
+            padding: 22,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: 14
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 16 }}>
+              <UserPlus size={17} style={{ color: 'var(--accent-bright)' }} /> Offline Local Account
+            </div>
+            <span className="badge">Offline Mode</span>
+          </div>
 
-          <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <input
-              className="input-dark"
-              placeholder="Minecraft Username (2-16 chars, e.g. MiniaPro)"
-              maxLength={16}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
-            />
-
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              {SKIN_PRESETS.map((p) => (
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+            <SkinAvatar preset={skinPreset} customSkinPath={customSkinPath} size={58} />
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 9 }}>
+              <input
+                className="input-dark"
+                placeholder="Username (2-16 chars, e.g. MiniaPro)"
+                maxLength={16}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+              />
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {SKIN_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setSkinPreset(p.id);
+                      setCustomSkinPath('');
+                    }}
+                    className={skinPreset === p.id && !customSkinPath ? 'btn-accent' : 'btn-secondary'}
+                    style={{ padding: '4px 9px', fontSize: 11.5 }}
+                  >
+                    {p.label}
+                  </button>
+                ))}
                 <button
-                  key={p.id}
                   type="button"
-                  onClick={() => {
-                    setSkinPreset(p.id);
-                    setCustomSkinPath('');
-                  }}
-                  className={skinPreset === p.id && !customSkinPath ? 'btn-accent' : 'btn-secondary'}
-                  style={{ padding: '5px 10px', fontSize: 12 }}
+                  className="btn-secondary"
+                  style={{ padding: '4px 9px', fontSize: 11.5 }}
+                  onClick={handlePickSkin}
                 >
-                  {p.label}
+                  <ImagePlus size={12} /> {customSkinPath ? 'PNG Ready' : 'Skin PNG'}
                 </button>
-              ))}
-              <button type="button" className="btn-secondary" style={{ padding: '5px 10px', fontSize: 12 }} onClick={handlePickSkin}>
-                <ImagePlus size={13} /> {customSkinPath ? 'Custom PNG Loaded' : 'Upload Skin PNG'}
-              </button>
+              </div>
             </div>
           </div>
 
-          <button type="submit" className="btn-mc-play" style={{ padding: '12px 22px', fontSize: 13 }}>
-            <span className="font-pixel">ADD ACCOUNT</span>
+          <button type="submit" className="btn-accent" style={{ justifyContent: 'center', padding: '10px 16px' }}>
+            <Sparkles size={14} /> Add Local Account
           </button>
-        </div>
-      </form>
+        </form>
+      </div>
 
-      {/* Accounts List */}
+      {/* Saved Accounts Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: 14 }}>
         {state.accounts.map((acc) => {
           const isActive = acc.id === activeAccount?.id;
+          const isMsa = acc.type === 'microsoft';
           return (
             <div
               key={acc.id}
@@ -138,24 +236,49 @@ export default function AccountsPage({
               style={{
                 padding: 16,
                 cursor: 'pointer',
-                borderColor: isActive ? 'var(--accent)' : 'var(--border-subtle)',
+                borderColor: isActive
+                  ? isMsa
+                    ? '#38bdf8'
+                    : 'var(--accent-bright)'
+                  : 'var(--border-subtle)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 12
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <SkinAvatar preset={acc.skinPreset} customSkinPath={acc.customSkinPath} size={50} />
+                <SkinAvatar
+                  preset={acc.skinPreset}
+                  customSkinPath={acc.customSkinPath}
+                  skinUrl={acc.skinUrl}
+                  size={50}
+                />
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <span style={{ fontWeight: 700, fontSize: 16, color: '#fff' }}>{acc.username}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 800, fontSize: 16, color: '#fff' }}>{acc.username}</span>
+                    {isMsa ? (
+                      <span className="badge badge-msa">
+                        <ShieldCheck size={10} /> Premium
+                      </span>
+                    ) : (
+                      <span className="badge">Local</span>
+                    )}
                     {isActive && (
                       <span className="badge badge-accent">
                         <CheckCircle2 size={11} /> Active
                       </span>
                     )}
                   </div>
-                  <div className="font-mono" style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div
+                    className="font-mono"
+                    style={{
+                      fontSize: 10.5,
+                      color: 'var(--text-muted)',
+                      marginTop: 4,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis'
+                    }}
+                  >
                     UUID: {acc.uuid}
                   </div>
                 </div>
@@ -165,38 +288,57 @@ export default function AccountsPage({
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}
                 onClick={(e) => e.stopPropagation()}
               >
-                <div style={{ display: 'flex', gap: 4 }}>
-                  {SKIN_PRESETS.map((p) => (
-                    <button
-                      key={p.id}
-                      className="btn-secondary"
-                      style={{
-                        padding: '3px 7px',
-                        fontSize: 11,
-                        borderColor: acc.skinPreset === p.id && !acc.customSkinPath ? 'var(--accent)' : undefined
-                      }}
-                      onClick={() => handleUpdateSkinPreset(acc, p.id)}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
+                {isMsa ? (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ padding: '4px 10px', fontSize: 11.5 }}
+                    disabled={refreshingId === acc.id}
+                    onClick={() => handleRefreshMsa(acc.id)}
+                  >
+                    <RefreshCw size={12} className={refreshingId === acc.id ? 'animate-spin' : ''} />
+                    {refreshingId === acc.id ? 'Refreshing...' : 'Refresh Session'}
+                  </button>
+                ) : (
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    {SKIN_PRESETS.map((p) => (
+                      <button
+                        type="button"
+                        key={p.id}
+                        className="btn-secondary"
+                        style={{
+                          padding: '3px 7px',
+                          fontSize: 11,
+                          borderColor:
+                            acc.skinPreset === p.id && !acc.customSkinPath ? 'var(--accent)' : undefined
+                        }}
+                        onClick={() => handleUpdateSkinPreset(acc, p.id)}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    className="btn-secondary"
-                    style={{ padding: '4px 8px', fontSize: 11 }}
-                    onClick={() => handleUploadSkinForExisting(acc)}
-                    title="Upload Skin PNG"
-                  >
-                    <ImagePlus size={12} />
-                  </button>
+                  {!isMsa && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ padding: '4px 8px', fontSize: 11 }}
+                      onClick={() => handleUploadSkinForExisting(acc)}
+                      title="Upload Custom Skin PNG"
+                    >
+                      <ImagePlus size={12} />
+                    </button>
+                  )}
                   {state.accounts.length > 1 && (
                     <button
+                      type="button"
                       className="btn-secondary"
                       style={{ padding: '4px 8px', fontSize: 11, color: '#fca5a5' }}
                       onClick={() => handleDelete(acc.id)}
-                      title="Delete account"
+                      title="Remove account"
                     >
                       <Trash2 size={12} />
                     </button>
@@ -208,10 +350,13 @@ export default function AccountsPage({
         })}
       </div>
 
-      <div className="glass-card" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--text-muted)' }}>
+      <div
+        className="glass-card"
+        style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5, color: 'var(--text-muted)' }}
+      >
         <Shield size={16} style={{ color: 'var(--accent-bright)', flexShrink: 0 }} />
         <span>
-          Local accounts work offline in singleplayer and on cracked/offline-mode multiplayer servers (`online-mode=false`).
+          Microsoft accounts authenticate directly through Microsoft Live, Xbox Live (XSTS), and Minecraft Services with automatic token refresh before launch. Local accounts work offline and on offline-mode servers.
         </span>
       </div>
     </div>

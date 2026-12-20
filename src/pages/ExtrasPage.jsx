@@ -200,13 +200,29 @@ export default function ExtrasPage({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                        <span style={{ fontWeight: 700, fontSize: 15 }}>{srv.name}</span>
-                        {isPartner && <span className="badge badge-accent" style={{ fontSize: 10 }}>PARTNER</span>}
-                      </div>
-                      <div className="font-mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                        {srv.address}:{srv.port}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      {(isPartner || status?.favicon) && (
+                        <img
+                          src={status?.favicon || './minemc-logo.png'}
+                          alt={srv.name}
+                          width={34}
+                          height={34}
+                          style={{
+                            borderRadius: 8,
+                            background: 'rgba(6,10,18,0.75)',
+                            border: '1px solid rgba(255,255,255,0.2)',
+                            imageRendering: 'pixelated'
+                          }}
+                        />
+                      )}
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                          <span style={{ fontWeight: 700, fontSize: 15 }}>{srv.name}</span>
+                          {isPartner && <span className="badge badge-accent" style={{ fontSize: 10 }}>PARTNER</span>}
+                        </div>
+                        <div className="font-mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          {srv.address}:{srv.port}
+                        </div>
                       </div>
                     </div>
                     {status?.loading ? (

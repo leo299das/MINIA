@@ -12,6 +12,12 @@ const { detectJavaRuntimes, ensureCompatibleJava } = require('../electron/core/j
 const { listInstalledContent, toggleContentItem, backupWorldToZip, analyzeCrashLogs } = require('../electron/core/extrasManager');
 const { findHorizonExecutables, getHorizonStatus, getHorizonReleaseInfo, syncHorizonConfig } = require('../electron/core/horizonEngine');
 const { isFileAlreadyValid } = require('../electron/core/fastDownloader');
+const { installMiniaPvpPack, getPvpPackStatus } = require('../electron/core/pvpPackEngine');
+const { verifyOrderCode } = require('../electron/core/marketCatalog');
+const { syncAccountSkinPack } = require('../electron/core/skinPackEngine');
+const adminPath = path.join(__dirname, '..', 'admin-panel', 'server.js');
+const hasPrivateAdmin = fs.existsSync(adminPath);
+const crypto = require('crypto');
 
 async function runTests() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mania-test-'));
@@ -34,12 +40,25 @@ async function runTests() {
     store.updateClientFeatures({ fullbright: true, hudKeystrokes: true });
     assert.strictEqual(store.getState().clientFeatures.fullbright, true);
     assert.strictEqual(store.getState().clientFeatures.hudKeystrokes, true);
-    assert.strictEqual(store.getState().settings.backgroundImage, 'minemc-2.jpg');
+    assert.strictEqual(store.getState().settings.backgroundImage, 'none');
+    assert.strictEqual(store.getState().settings.backgroundType, 'preset');
+    assert.strictEqual(store.getState().settings.backgroundPreset, 'voxel-aurora');
     assert.strictEqual(store.getState().settings.particlesEnabled, false);
     const acc = store.addAccount({ username: 'ManiaTester', skinPreset: 'creeper' });
     assert.strictEqual(acc.username, 'ManiaTester');
     assert.strictEqual(store.getState().activeAccountId, acc.id);
     assert.throws(() => store.addAccount({ username: 'a' }), /2-16 characters/);
+    const msa = store.upsertMicrosoftAccount({
+      username: 'PremiumPlayer',
+      uuid: '11111111-2222-3333-4444-555555555555',
+      accessToken: 'tok-abc',
+      refreshToken: 'ref-xyz',
+      expiresAt: Date.now() + 3600000,
+      xuid: '2535412345'
+    });
+    assert.strictEqual(msa.type, 'microsoft');
+    assert.strictEqual(msa.username, 'PremiumPlayer');
+    assert.strictEqual(store.getState().activeAccountId, msa.id);
 
     // 2. FPS Optimizer
     const flags25 = buildJvmFlags('zgc-lowlatency', 4096, 25);
@@ -152,6 +171,50 @@ async function runTests() {
     fs.writeFileSync(fastTestFile, Buffer.alloc(1024, 1));
     assert.strictEqual(await isFileAlreadyValid(fastTestFile, { expectedSize: 1024, fastCheck: true }), true);
     assert.strictEqual(await isFileAlreadyValid(fastTestFile, { expectedSize: 2048, fastCheck: true }), false);
+
+    // 8. MINIA PvP + Dark Client UI Resource Pack generator & Market entitlements
+    const pvpPackRes = installMiniaPvpPack(instDir, 'minia-pvp-emerald', true);
+    assert(fs.existsSync(pvpPackRes.zipPath), 'MINIA-PvP-CleanPack.zip should exist');
+    const AdmZipCheck = require('adm-zip');
+    const pvpZip = new AdmZipCheck(pvpPackRes.zipPath);
+    assert(pvpZip.getEntry('assets/minecraft/textures/gui/sprites/widget/button.png'), 'Should include dark UI button');
+    assert(pvpZip.getEntry('assets/minecraft/textures/gui/title/edition.png'), 'Should include MINIA CLIENT edition banner');
+    assert(pvpZip.getEntry('assets/minecraft/textures/gui/sprites/hud/hotbar.png'), 'Should include dark PvP hotbar');
+    assert(pvpZip.getEntry('assets/minecraft/textures/gui/title/background/panorama_0.png'), 'Should include smooth twilight panorama');
+    assert(FASTCLIENT_BUNDLE_MODS.some((m) => m.slug === 'simple-voice-chat'), 'Client pack should include Simple Voice Chat');
+    assert(FASTCLIENT_BUNDLE_MODS.some((m) => m.slug === 'in-game-account-switcher'), 'Client pack should include In-Game Account Switcher');
+    assert(FASTCLIENT_BUNDLE_MODS.some((m) => m.slug === 'resourcify'), 'Client pack should include Resourcify in-game RP browser');
+    const pvpStat = getPvpPackStatus(instDir);
+    assert.strictEqual(pvpStat.anyInstalled, true);
+    assert.strictEqual(pvpStat.anyEnabled, true);
+
+    store.purchaseMarketItemWithCoins('minemc-cape');
+    assert(store.getState().market.unlockedItems.includes('minemc-cape'), 'Should unlock minemc-cape via coins');
+    assert.strictEqual(store.getState().market.coins, 50);
+
+    if (hasPrivateAdmin) {
+      const { signEd25519LicenseKey } = require(adminPath);
+      const code = signEd25519LicenseKey('void-cloak', 'ManiaTester');
+      assert(verifyOrderCode(code), 'Client public key should verify Ed25519 key signed by backend admin-panel');
+      store.redeemMarketOrderCode(code);
+      assert(store.getState().market.unlockedItems.includes('void-cloak'), 'Should unlock void-cloak via backend Ed25519 key');
+      assert.strictEqual(verifyOrderCode(`${code}tampered`), null, 'Tampered key must fail Ed25519 verification');
+    } else {
+      const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+      const payloadB64 = Buffer.from(JSON.stringify({ itemId: 'void-cloak' }), 'utf8').toString('base64url');
+      const sigB64 = crypto.sign(null, Buffer.from(payloadB64, 'utf8'), privateKey).toString('base64url');
+      const code = `MINIA1.${payloadB64}.${sigB64}`;
+      assert(verifyOrderCode(code, publicKey.export({ type: 'spki', format: 'pem' })));
+      assert.strictEqual(verifyOrderCode(`${code}tampered`, publicKey.export({ type: 'spki', format: 'pem' })), null);
+    }
+    assert.strictEqual(fs.existsSync(path.join(__dirname, '..', 'electron', 'core', 'adminVault.js')), false, 'No admin vault should live in client electron/');
+
+    // 9. In-World Custom Skin Pack override
+    const skinSync = syncAccountSkinPack({ account: acc, instanceDir: instDir });
+    assert.strictEqual(skinSync.applied, true);
+    assert(fs.existsSync(skinSync.zipPath), 'MINIA-CustomSkin.zip should be written to resourcepacks/');
+    const optsWithSkin = fs.readFileSync(path.join(instDir, 'options.txt'), 'utf8');
+    assert(optsWithSkin.includes('file/MINIA-CustomSkin.zip'), 'options.txt should enable custom skin resource pack');
 
     console.log('ALL TESTS PASSED!');
   } finally {

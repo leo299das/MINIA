@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import TitleBar from './components/TitleBar';
 import Sidebar from './components/Sidebar';
-import ParticleCanvas from './components/ParticleCanvas';
+import BackdropCanvas from './components/BackdropCanvas';
 import LaunchModal from './components/LaunchModal';
 import ToastContainer from './components/ToastContainer';
 
@@ -11,8 +11,20 @@ import ClientFeaturesPage from './pages/ClientFeaturesPage';
 import FpsBoostPage from './pages/FpsBoostPage';
 import VersionsPage from './pages/VersionsPage';
 import AccountsPage from './pages/AccountsPage';
+import WardrobePage from './pages/WardrobePage';
+import MarketPage from './pages/MarketPage';
 import ExtrasPage from './pages/ExtrasPage';
 import SettingsPage from './pages/SettingsPage';
+
+function hexToRgb(hex) {
+  const clean = String(hex || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16)
+  };
+}
 
 export default function App() {
   const [state, setState] = useState(null);
@@ -24,6 +36,8 @@ export default function App() {
   const [crashHints, setCrashHints] = useState([]);
   const [consoleModalOpen, setConsoleModalOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
+  const [customBgDataUrl, setCustomBgDataUrl] = useState('');
+  const [signingInMsa, setSigningInMsa] = useState(false);
 
   const notify = useCallback((message, type = 'success') => {
     const id = `${Date.now()}-${Math.random()}`;
@@ -70,6 +84,17 @@ export default function App() {
       unsubGame?.();
     };
   }, [notify]);
+
+  const customBgPath = state?.settings?.customBackgroundPath || '';
+  useEffect(() => {
+    if (!customBgPath) {
+      setCustomBgDataUrl('');
+      return;
+    }
+    window.maniaAPI.readFileDataUrl(customBgPath).then((url) => {
+      setCustomBgDataUrl(url || '');
+    }).catch(() => setCustomBgDataUrl(''));
+  }, [customBgPath]);
 
   const activeProfile = state?.profiles?.find((p) => p.id === state.activeProfileId) || state?.profiles?.[0];
   const activeAccount = state?.accounts?.find((a) => a.id === state.activeAccountId) || state?.accounts?.[0];
@@ -135,13 +160,28 @@ export default function App() {
     setCrashHints([]);
   };
 
+  const handleSignInMicrosoft = async () => {
+    if (signingInMsa) return;
+    setSigningInMsa(true);
+    try {
+      const next = await window.maniaAPI.signInMicrosoft();
+      setState(next);
+      const signed = next.accounts.find((a) => a.id === next.activeAccountId);
+      notify(`Signed in with Microsoft as ${signed?.username || 'Player'}!`, 'success');
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSigningInMsa(false);
+    }
+  };
+
   if (!state) {
     return (
       <div
         className="app-shell"
         style={{ alignItems: 'center', justifyContent: 'center', fontSize: 16 }}
       >
-        <span className="font-pixel" style={{ color: 'var(--accent-bright)' }}>
+        <span style={{ color: 'var(--accent-bright)', fontWeight: 800, letterSpacing: '0.1em' }}>
           LOADING MINIA LAUNCHER...
         </span>
       </div>
@@ -149,28 +189,64 @@ export default function App() {
   }
 
   const theme = state.settings.theme || 'overworld';
-  const bgImage = state.settings.backgroundImage || 'minemc-2.jpg';
+  const bgType = state.settings.backgroundType || 'preset';
+  const bgPreset = state.settings.backgroundPreset || 'voxel-aurora';
+  const bgBlur = Number(state.settings.backgroundBlur ?? 0);
+  const bgOpacity = Math.max(0.15, Math.min(1, Number(state.settings.backgroundOpacity ?? 90) / 100));
+  const motionEnabled = state.settings.backgroundMotion !== false && state.settings.animationsEnabled !== false;
   const animClass = state.settings.animationsEnabled === false ? 'no-animations' : '';
 
-  return (
-    <div className={`app-shell ${animClass}`} data-theme={theme}>
-      {bgImage !== 'none' && (
-        <div
-          className="launcher-bg-photo"
-          style={{ backgroundImage: `url("./backgrounds/${bgImage}")` }}
-        />
-      )}
-      <div className="launcher-bg-scrim" />
-      <ParticleCanvas theme={theme} enabled={state.settings.particlesEnabled === true} />
+  const customHex = state.settings.accentColor || '';
+  const rgb = hexToRgb(customHex);
+  const customVars = rgb
+    ? {
+        '--accent': customHex,
+        '--accent-bright': `rgb(${Math.min(255, rgb.r + 36)}, ${Math.min(255, rgb.g + 36)}, ${Math.min(255, rgb.b + 36)})`,
+        '--accent-secondary': `rgb(${Math.max(0, rgb.r - 25)}, ${Math.max(0, rgb.g - 25)}, ${Math.max(0, rgb.b - 25)})`,
+        '--accent-glow': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.34)`,
+        '--border-glow': `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.54)`
+      }
+    : undefined;
 
-      <TitleBar gameState={gameState} onOpenConsole={() => setConsoleModalOpen(true)} />
+  const isCustomImage = bgType === 'custom' && customBgDataUrl;
+  const effectivePreset = bgType === 'solid' ? 'dark-obsidian' : bgPreset;
+
+  return (
+    <div className={`app-shell ${animClass}`} data-theme={theme} style={customVars}>
+      <div
+        className="launcher-bg-layer"
+        style={{
+          ...(isCustomImage ? { backgroundImage: `url("${customBgDataUrl}")` } : {}),
+          filter: bgBlur > 0 ? `blur(${bgBlur}px)` : undefined,
+          opacity: bgOpacity
+        }}
+      >
+        {!isCustomImage && (
+          <BackdropCanvas
+            preset={effectivePreset}
+            accentOverride={customHex}
+            motionEnabled={motionEnabled}
+            particlesEnabled={state.settings.particlesEnabled === true || bgType === 'preset'}
+          />
+        )}
+      </div>
+      <div className="launcher-scrim" />
+
+      <TitleBar
+        gameState={gameState}
+        onOpenConsole={() => setConsoleModalOpen(true)}
+        activeAccount={activeAccount}
+        sysStats={sysStats}
+        coins={state.market?.coins ?? 150}
+        onNavigate={setActivePage}
+      />
 
       <div className="workspace">
         <Sidebar
           activePage={activePage}
           onNavigate={setActivePage}
-          activeAccount={activeAccount}
-          sysStats={sysStats}
+          onQuickLaunch={() => handleLaunch(null)}
+          isRunning={Boolean(gameState?.running)}
         />
 
         <main className="content-area">
@@ -179,22 +255,31 @@ export default function App() {
               state={state}
               activeProfile={activeProfile}
               activeAccount={activeAccount}
+              sysStats={sysStats}
               gameState={gameState}
+              signingInMsa={signingInMsa}
               onLaunch={handleLaunch}
               onKillGame={handleKillGame}
               onOpenConsole={() => setConsoleModalOpen(true)}
               onNavigate={setActivePage}
               onUpsertProfile={handleUpsertProfile}
               onSelectProfile={handleSelectProfile}
+              onSignInMicrosoft={handleSignInMicrosoft}
               notify={notify}
             />
           )}
 
           {activePage === 'mods' && (
-            <ModsPage activeProfile={activeProfile} onRefreshState={setState} notify={notify} />
+            <ModsPage
+              state={state}
+              activeProfile={activeProfile}
+              onSelectProfile={handleSelectProfile}
+              onRefreshState={setState}
+              notify={notify}
+            />
           )}
 
-          {activePage === 'client' && (
+          {(activePage === 'features' || activePage === 'client') && (
             <ClientFeaturesPage
               state={state}
               activeProfile={activeProfile}
@@ -228,7 +313,30 @@ export default function App() {
             <AccountsPage
               state={state}
               activeAccount={activeAccount}
+              signingInMsa={signingInMsa}
+              onSignInMicrosoft={handleSignInMicrosoft}
               onRefreshState={setState}
+              notify={notify}
+            />
+          )}
+
+          {activePage === 'wardrobe' && (
+            <WardrobePage
+              state={state}
+              activeAccount={activeAccount}
+              onUpdateClientFeatures={handleUpdateClientFeatures}
+              onRefreshState={setState}
+              onNavigate={setActivePage}
+              notify={notify}
+            />
+          )}
+
+          {activePage === 'market' && (
+            <MarketPage
+              state={state}
+              onRefreshState={setState}
+              onUpdateClientFeatures={handleUpdateClientFeatures}
+              onNavigate={setActivePage}
               notify={notify}
             />
           )}
@@ -249,6 +357,7 @@ export default function App() {
           {activePage === 'settings' && (
             <SettingsPage
               state={state}
+              customBgDataUrl={customBgDataUrl}
               onUpdateSettings={handleUpdateSettings}
               notify={notify}
             />

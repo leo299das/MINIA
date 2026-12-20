@@ -56,11 +56,31 @@ export default function ClientFeaturesPage({
   };
 
   const handleInstallTurboBundle = async () => {
+    const isRust =
+      activeProfile?.edition === 'rust' ||
+      activeProfile?.loader === 'minia-rust' ||
+      activeProfile?.loader === 'horizon';
+    let targetProfile = activeProfile;
+    if (isRust) {
+      const javaProf = (state.profiles || []).find(
+        (p) => p.edition !== 'rust' && p.loader !== 'minia-rust' && p.loader !== 'horizon' && p.loader !== 'vanilla'
+      ) || (state.profiles || []).find((p) => p.edition !== 'rust' && p.loader !== 'minia-rust' && p.loader !== 'horizon');
+      if (!javaProf) {
+        notify('Create a Java Fabric profile in Versions first to install Java mods.', 'error');
+        return;
+      }
+      await onSelectProfile(javaProf.id);
+      targetProfile = javaProf;
+      notify(`Switched to ${javaProf.name} to install Java Client Pack...`, 'info');
+    }
     setInstallingTurbo(true);
-    setTurboProgress({ current: 0, total: turboMods.length, message: 'Preparing MINIA Turbo Stack...' });
+    setTurboProgress({ current: 0, total: turboMods.length, message: 'Installing MINIA Client Pack...' });
     try {
-      const res = await window.maniaAPI.installFastClientBundle(activeProfile.id);
-      notify(`MINIA Turbo Stack installed (${res.installed.length} files)!`, 'success');
+      const res = await window.maniaAPI.installFastClientBundle(targetProfile.id);
+      notify(
+        `MINIA Client Pack installed on ${targetProfile.name} (${res.installed.length} mod files + Dark PvP UI)!`,
+        'success'
+      );
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -126,7 +146,7 @@ export default function ClientFeaturesPage({
           </div>
 
           <p style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-            Native Vulkan/DX12 Rust runtime rebranded for MINIA (`minia-rust.exe`) with zero JVM overhead, up to 3x higher FPS, built-in minimap &amp; dynamic lights.
+            Native Vulkan/DX12 Rust runtime (`minia-rust.exe`) with built-in multi-draw GPU rendering, minimap &amp; dynamic lights. Note: Java <span className="font-mono">.jar</span> mods (Simple Voice Chat, Sodium, IAS) cannot execute inside the pre-compiled Rust binary — use Java Fabric for full modpacks.
           </p>
 
           {nativeProgress && (
@@ -162,13 +182,13 @@ export default function ClientFeaturesPage({
         <div className="glass-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15.5 }}>
-              <Rocket size={17} style={{ color: 'var(--accent-bright)' }} /> MINIA Turbo Stack (Java)
+              <Rocket size={17} style={{ color: 'var(--accent-bright)' }} /> MINIA Full Client Modpack (Java)
             </div>
-            <span className="badge badge-accent">Zero-Bloat</span>
+            <span className="badge badge-accent">HUD + Dark UI + PvP</span>
           </div>
 
           <p style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-            Installs MINIA's curated Java Fabric stack: Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling, Iris Shaders, Zoomify, Mod Menu, AppleSkin &amp; Continuity.
+            Installs the complete Java Fabric Client Pack: <strong>Simple Voice Chat</strong>, <strong>In-Game Account Switcher</strong>, <strong>Resourcify</strong> (download Resource Packs &amp; Shaders in-game), <strong>Sodium + Extra + Reese&apos;s + Dynamic FPS</strong>, BetterHUD, Armor HUD, ToggleSprint, Zoomify, Minimap + <strong>MINIA Dark UI &amp; PvP Pack</strong>.
           </p>
 
           {turboProgress && (
@@ -183,7 +203,7 @@ export default function ClientFeaturesPage({
               onClick={handleInstallTurboBundle}
               disabled={installingTurbo}
             >
-              <Zap size={14} /> {installingTurbo ? 'Installing...' : 'Install Turbo Stack'}
+              <Zap size={14} /> {installingTurbo ? 'Installing Pack & UI...' : 'Install Full Client Pack'}
             </button>
             <button
               className={cf.fastLaunch ? 'btn-accent' : 'btn-secondary'}

@@ -1,119 +1,93 @@
 import React from 'react';
 import {
-  Play,
-  Package,
-  Zap,
-  Sliders,
+  Home,
   Layers,
+  Package,
+  Shirt,
+  ShoppingBag,
+  Sparkles,
+  Zap,
+  Globe,
   UserCheck,
-  Compass,
-  Settings,
-  Cpu
+  Palette,
+  Play
 } from 'lucide-react';
-import SkinAvatar from './SkinAvatar';
 
-const NAV_ITEMS = [
-  { id: 'home', label: 'Play', icon: Play },
-  { id: 'mods', label: 'Mods & Packs', icon: Package },
-  { id: 'client', label: 'Client & HUD', icon: Sliders },
-  { id: 'fps', label: 'FPS Boost', icon: Zap },
-  { id: 'versions', label: 'Versions', icon: Layers },
-  { id: 'accounts', label: 'Accounts', icon: UserCheck },
-  { id: 'extras', label: 'Servers & Tools', icon: Compass },
-  { id: 'settings', label: 'Settings', icon: Settings }
+const RAIL_TOP = [
+  { id: 'home', label: 'Home Arena', icon: Home },
+  { id: 'versions', label: 'Profiles & Versions', icon: Layers },
+  { id: 'mods', label: 'Mods, Packs & PvP Packs', icon: Package },
+  { id: 'wardrobe', label: '3D Skin Wardrobe', icon: Shirt },
+  { id: 'market', label: 'MINIA Market', icon: ShoppingBag },
+  { id: 'fps', label: 'FPS Boost Lab', icon: Zap },
+  { id: 'features', label: 'Client & PvP HUD', icon: Sparkles }
 ];
 
-export default function Sidebar({ activePage, onNavigate, activeAccount, sysStats }) {
-  return (
-    <aside className="sidebar">
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <div
-          style={{
-            padding: '2px 10px 8px',
-            fontSize: 10.5,
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.08em',
-            color: '#64748b'
-          }}
-        >
-          Menu
-        </div>
+const RAIL_BOTTOM = [
+  { id: 'extras', label: 'Servers & Worlds', icon: Globe },
+  { id: 'accounts', label: 'Microsoft & Local Accounts', icon: UserCheck },
+  { id: 'settings', label: 'Themes & Settings', icon: Palette }
+];
 
-        {NAV_ITEMS.map((item) => {
+export default function Sidebar({ activePage, onNavigate, onQuickLaunch, isRunning }) {
+  return (
+    <aside className="icon-rail" aria-label="Main navigation">
+      <div className="rail-group">
+        {RAIL_TOP.map((item) => {
           const Icon = item.icon;
           const active = activePage === item.id;
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => onNavigate(item.id)}
-              className={`nav-item ${active ? 'active' : ''}`}
+              className={`rail-btn ${active ? 'active' : ''}`}
+              aria-label={item.label}
             >
-              <Icon size={16} />
-              <span>{item.label}</span>
+              <Icon size={19} />
+              <span className="rail-tooltip">{item.label}</span>
             </button>
           );
         })}
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {sysStats && (
-          <div className="glass-card" style={{ padding: '10px 12px', borderRadius: 11 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--text-muted)' }}>
-                <Cpu size={13} style={{ color: 'var(--accent-bright)' }} /> Memory
-              </span>
-              <span className="font-mono" style={{ fontSize: 11, color: '#e2e8f0' }}>
-                {sysStats.usedRamGB}/{sysStats.totalRamGB} GB
-              </span>
-            </div>
-            <div style={{ height: 4, borderRadius: 99, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-              <div
-                style={{
-                  width: `${sysStats.ramPercent}%`,
-                  height: '100%',
-                  background: 'var(--accent)'
-                }}
-              />
-            </div>
-          </div>
-        )}
+      <div className="rail-group">
+        <div style={{ width: 28, height: 1, background: 'rgba(255, 255, 255, 0.1)', marginBottom: 2 }} />
+        {RAIL_BOTTOM.map((item) => {
+          const Icon = item.icon;
+          const active = activePage === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onNavigate(item.id)}
+              className={`rail-btn ${active ? 'active' : ''}`}
+              aria-label={item.label}
+            >
+              <Icon size={19} />
+              <span className="rail-tooltip">{item.label}</span>
+            </button>
+          );
+        })}
 
-        {activeAccount && (
+        {onQuickLaunch && (
           <button
-            onClick={() => onNavigate('accounts')}
-            className="glass-card glass-card-interactive"
+            type="button"
+            onClick={onQuickLaunch}
+            disabled={isRunning}
+            className="rail-btn"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '9px 11px',
-              width: '100%',
-              cursor: 'pointer',
-              textAlign: 'left',
-              borderRadius: 11
+              marginTop: 4,
+              background: isRunning
+                ? 'rgba(239, 68, 68, 0.25)'
+                : 'linear-gradient(135deg, var(--accent-bright), var(--accent))',
+              color: isRunning ? '#fca5a5' : '#031509',
+              boxShadow: '0 6px 18px -4px var(--accent-glow)'
             }}
+            aria-label="Quick Launch Active Profile"
           >
-            <SkinAvatar
-              preset={activeAccount.skinPreset}
-              customSkinPath={activeAccount.customSkinPath}
-              size={34}
-            />
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div
-                style={{
-                  fontSize: 13.5,
-                  fontWeight: 700,
-                  color: '#fff',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                {activeAccount.username}
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--accent-bright)' }}>Local Account</div>
-            </div>
+            <Play size={18} fill="currentColor" />
+            <span className="rail-tooltip">{isRunning ? 'Game Running' : 'Quick Launch'}</span>
           </button>
         )}
       </div>

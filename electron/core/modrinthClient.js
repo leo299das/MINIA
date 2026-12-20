@@ -6,16 +6,26 @@ const { fastDownloadFile } = require('./fastDownloader');
 
 const FASTCLIENT_BUNDLE_MODS = [
   { slug: 'fabric-api', name: 'Fabric API', role: 'Core Fabric library' },
-  { slug: 'sodium', name: 'Sodium', role: 'MINIA Turbo FPS rendering engine' },
+  { slug: 'sodium', name: 'Sodium', role: 'High-FPS rendering engine' },
+  { slug: 'sodium-extra', name: 'Sodium Extra', role: 'Extra FPS animations & particles control' },
+  { slug: 'reeses-sodium-options', name: "Reese's Sodium Options", role: 'Modern scrollable Video Settings' },
   { slug: 'lithium', name: 'Lithium', role: 'Tick & physics performance' },
   { slug: 'ferrite-core', name: 'FerriteCore', role: 'Lowers memory footprint' },
   { slug: 'immediatelyfast', name: 'ImmediatelyFast', role: 'Fast HUD & text batching' },
   { slug: 'entityculling', name: 'EntityCulling', role: 'Skips occluded entities' },
-  { slug: 'iris', name: 'Iris Shaders', role: 'Native shader pack support' },
+  { slug: 'dynamic-fps', name: 'Dynamic FPS', role: 'Reduces background CPU/GPU power' },
+  { slug: 'iris', name: 'Iris Shaders', role: 'Shader pack support' },
+  { slug: 'modmenu', name: 'Mod Menu', role: 'In-game client mod & HUD menu' },
+  { slug: 'simple-voice-chat', name: 'Simple Voice Chat', role: 'In-game proximity voice chat (V)' },
+  { slug: 'in-game-account-switcher', name: 'In-Game Account Switcher', role: 'Switch Microsoft & Offline accounts in-game' },
+  { slug: 'resourcify', name: 'Resourcify', role: 'Browse & download any Resource Pack / Shader in-game' },
+  { slug: 'betterhudfabric', name: 'BetterHUD', role: 'FPS, Coords, Potions, Armor & Ping HUD' },
+  { slug: 'toggle-sprint-display', name: 'Toggle Sprint HUD', role: 'Lightweight ToggleSprint indicator' },
+  { slug: 'ukus-armor-hud', name: "Uku's Armor HUD", role: 'Clean PvP Armor & durability HUD' },
   { slug: 'zoomify', name: 'Zoomify', role: 'Smooth keybind zoom (C)' },
-  { slug: 'modmenu', name: 'Mod Menu', role: 'In-game mod configuration UI' },
   { slug: 'appleskin', name: 'AppleSkin', role: 'Saturation & hunger HUD' },
-  { slug: 'continuity', name: 'Continuity', role: 'Connected textures support' }
+  { slug: 'xaeros-minimap', name: "Xaero's Minimap", role: 'Corner minimap & waypoints' },
+  { slug: 'continuity', name: 'Continuity', role: 'Connected glass & block textures' }
 ];
 
 const MODRINTH_API = 'https://api.modrinth.com/v2';

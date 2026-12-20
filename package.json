@@ -24,7 +24,8 @@
     "adm-zip": "^0.5.16",
     "lucide-react": "^1.40.0",
     "react": "^19.2.4",
-    "react-dom": "^19.2.4"
+    "react-dom": "^19.2.4",
+    "skinview3d": "^3.4.2"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.0.1",
@@ -49,6 +50,16 @@
       "build/icon.png",
       "build/icon.ico",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      },
+      {
+        "from": "node_modules/electron-winstaller/vendor/rcedit.exe",
+        "to": "rcedit.exe"
+      }
     ],
     "win": {
       "icon": "build/icon.ico",

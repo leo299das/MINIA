@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 
 const { LauncherStore } = require('./core/store');
+const { signInWithMicrosoft, refreshMicrosoftSession } = require('./core/microsoftAuth');
 const { detectJavaRuntimes, installTemurinJava, inspectJavaBinary } = require('./core/javaManager');
 const { getVersionManifest, launchMinecraft } = require('./core/mojangEngine');
 const { getFabricLoaders, getQuiltLoaders } = require('./core/loaderEngine');
@@ -32,6 +33,12 @@ const {
   getOptimizationStatus
 } = require('./core/fpsOptimizer');
 const { pingMinecraftServer } = require('./core/serverPinger');
+const { installMiniaPvpPack, updateOptionsTxtResourcePack, getPvpPackStatus, PVP_PACK_VARIANTS } = require('./core/pvpPackEngine');
+const { MARKET_ITEMS } = require('./core/marketCatalog');
+const { syncAccountSkinPack } = require('./core/skinPackEngine');
+const { DiscordRpcClient } = require('./core/discordRpc');
+
+let discordRpc = new DiscordRpcClient();
 const {
   listInstalledContent,
   toggleContentItem,
@@ -149,7 +156,16 @@ function registerIpcHandlers() {
 
   // Store & System
   ipcMain.handle('store:getState', () => store.getState());
-  ipcMain.handle('store:updateSettings', (_, patch) => store.updateSettings(patch));
+  ipcMain.handle('store:updateSettings', (_, patch) => {
+    const next = store.updateSettings(patch);
+    if ('discordRpcEnabled' in patch || 'discordClientId' in patch) {
+      discordRpc.configure({
+        enabled: next.settings.discordRpcEnabled !== false,
+        clientId: next.settings.discordClientId || process.env.MINIA_DISCORD_CLIENT_ID || ''
+      });
+    }
+    return next;
+  });
   ipcMain.handle('store:updateClientFeatures', (_, patch) => store.updateClientFeatures(patch));
   ipcMain.handle('system:getStats', () => getSystemStats());
 
@@ -164,6 +180,18 @@ function registerIpcHandlers() {
   });
   ipcMain.handle('accounts:delete', (_, id) => store.deleteAccount(id));
   ipcMain.handle('accounts:setActive', (_, id) => store.setActiveAccount(id));
+  ipcMain.handle('accounts:signInMicrosoft', async () => {
+    const authResult = await signInWithMicrosoft(mainWindow);
+    store.upsertMicrosoftAccount(authResult);
+    return store.getState();
+  });
+  ipcMain.handle('accounts:refreshMicrosoft', async (_, id) => {
+    const acc = store.getState().accounts.find((a) => a.id === id && a.type === 'microsoft');
+    if (!acc) throw new Error('Microsoft account not found.');
+    const refreshed = await refreshMicrosoftSession(acc.refreshToken);
+    store.upsertMicrosoftAccount(refreshed);
+    return store.getState();
+  });
 
   ipcMain.handle('dialog:pickSkinFile', async () => {
     const res = await dialog.showOpenDialog(mainWindow, {
@@ -172,6 +200,24 @@ function registerIpcHandlers() {
       properties: ['openFile']
     });
     return res.canceled ? null : res.filePaths[0];
+  });
+
+  ipcMain.handle('dialog:pickBackgroundImage', async () => {
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: 'Select Custom Launcher Background',
+      filters: [{ name: 'Image Files', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+      properties: ['openFile']
+    });
+    if (res.canceled || !res.filePaths.length) return null;
+    const srcPath = res.filePaths[0];
+    const bgDir = path.join(getManiaDataRoot(), 'backgrounds');
+    fs.mkdirSync(bgDir, { recursive: true });
+    const ext = path.extname(srcPath).toLowerCase() || '.png';
+    const destPath = path.join(bgDir, `custom-bg-${Date.now()}${ext}`);
+    fs.copyFileSync(srcPath, destPath);
+    const mime = ext === '.jpg' || ext === '.jpeg' ? 'jpeg' : ext.replace('.', '');
+    const dataUrl = `data:image/${mime};base64,${fs.readFileSync(destPath).toString('base64')}`;
+    return { path: destPath, dataUrl };
   });
 
   ipcMain.handle('fs:readFileDataUrl', (_, filePath) => {
@@ -233,6 +279,10 @@ function registerIpcHandlers() {
       }
       activeGameProcess = null;
       activeGameProfileId = null;
+      discordRpc.setActivity({
+        details: 'In MINIA Launcher',
+        state: 'Browsing Mods, 3D Wardrobe & Market'
+      });
       sendToUI('mc:state', { running: false, profileId: null, exitCode: -1, hints: [] });
       return true;
     }
@@ -246,7 +296,7 @@ function registerIpcHandlers() {
 
     const state = store.getState();
     const profile = getProfileById(payload.profileId);
-    const account = state.accounts.find((a) => a.id === state.activeAccountId) || state.accounts[0];
+    let account = state.accounts.find((a) => a.id === state.activeAccountId) || state.accounts[0];
     const instanceDir = store.getProfileGameDir(profile);
     const sharedDir = store.getSharedGameDir();
 
@@ -259,9 +309,52 @@ function registerIpcHandlers() {
     sendToUI('mc:state', { running: true, profileId: profile.id, starting: true });
 
     try {
+      if (account?.type === 'microsoft') {
+        const expiresAt = Number(account.expiresAt || 0);
+        if ((!account.accessToken || Date.now() >= expiresAt - 120000) && account.refreshToken) {
+          appendLog(`[MINIA Auth] Refreshing Microsoft session for ${account.username}...`);
+          const refreshed = await refreshMicrosoftSession(account.refreshToken);
+          account = store.upsertMicrosoftAccount(refreshed);
+        }
+      }
+
+      // Guard against known 26.x startup crashers (feather_legacy + OneConfig getWindow() NPE)
+      const modsFolder = path.join(instanceDir, 'mods');
+      if (fs.existsSync(modsFolder)) {
+        for (const f of fs.readdirSync(modsFolder)) {
+          if (/^(feather_legacy|OneConfig|polysprint|polycompose)-.*\.jar$/i.test(f)) {
+            const p = path.join(modsFolder, f);
+            try {
+              fs.renameSync(p, `${p}.disabled`);
+              appendLog(`[MINIA Guard] Disabled incompatible mod ${f} (prevents window-init crash)`);
+            } catch {
+              // ignore
+            }
+          }
+        }
+      }
+
+      // Keep any enabled MINIA Dark UI & PvP pack synced with latest textures
+      const pvpStat = getPvpPackStatus(instanceDir);
+      for (const v of pvpStat.variants || []) {
+        if (v.enabled) {
+          installMiniaPvpPack(instanceDir, v.id, true);
+        }
+      }
+
+      // Apply local custom PNG or preset skin into resourcepacks so it renders in-world!
+      const skinSync = syncAccountSkinPack({ account, instanceDir });
+      if (skinSync.applied) {
+        appendLog(`[MINIA Skin] Synced in-world skin pack (${skinSync.source}) -> ${skinSync.filename}`);
+      }
+
       const handleProcessExit = ({ code, signal, durationMin }) => {
         activeGameProcess = null;
         activeGameProfileId = null;
+        discordRpc.setActivity({
+          details: 'In MINIA Launcher',
+          state: 'Browsing Mods, 3D Wardrobe & Market'
+        });
         appendLog(`[MINIA] Process exited (code=${code}, signal=${signal || 'none'})`);
         const hints = code !== 0 ? analyzeCrashLogs(gameLogs) : [];
 
@@ -334,6 +427,13 @@ function registerIpcHandlers() {
 
       activeGameProcess = child;
       activeGameProfileId = profile.id;
+      discordRpc.setActivity({
+        details: `Minecraft ${profile.version} (${isRustEdition ? 'MINIA Rust' : profile.loader || 'Vanilla'})`,
+        state: payload.quickPlayServer
+          ? `Playing on ${payload.quickPlayServer.address}`
+          : `Playing as ${account.username}`,
+        startTimestamp: Math.floor(Date.now() / 1000)
+      });
       sendToUI('mc:state', { running: true, profileId: profile.id, starting: false });
 
       if (state.settings.closeOnLaunch && mainWindow) {
@@ -454,7 +554,7 @@ function registerIpcHandlers() {
       throw new Error('MINIA Rust Edition already includes built-in performance & QoL features.');
     }
     const instanceDir = store.getProfileGameDir(profile);
-    return await installFpsBoostPack({
+    const modResult = await installFpsBoostPack({
       mcVersion: profile.version,
       loader:
         !profile.loader || profile.loader === 'vanilla' || profile.loader === 'horizon' || profile.loader === 'minia-native'
@@ -464,6 +564,8 @@ function registerIpcHandlers() {
       slugs: FASTCLIENT_BUNDLE_MODS.map((m) => m.slug),
       onProgress: (p) => sendToUI('fps:progress', p)
     });
+    const pvpPack = installMiniaPvpPack(instanceDir, 'minia-pvp-emerald', true);
+    return { ...modResult, pvpPack };
   });
 
   // Horizon Rust Edition
@@ -550,6 +652,34 @@ function registerIpcHandlers() {
   ipcMain.handle('servers:delete', (_, id) => store.deleteServer(id));
   ipcMain.handle('servers:ping', async (_, { host, port }) => await pingMinecraftServer(host, port));
 
+  // MINIA Custom PvP Resource Pack
+  ipcMain.handle('pvpPack:getStatus', (_, profileId) => {
+    const profile = getProfileById(profileId);
+    return getPvpPackStatus(store.getProfileGameDir(profile));
+  });
+  ipcMain.handle('pvpPack:install', (_, { profileId, variantId, enableNow = true }) => {
+    const profile = getProfileById(profileId);
+    return installMiniaPvpPack(store.getProfileGameDir(profile), variantId, enableNow);
+  });
+  ipcMain.handle('pvpPack:toggle', (_, { profileId, variantId, enable }) => {
+    const profile = getProfileById(profileId);
+    const variant = PVP_PACK_VARIANTS[variantId] || PVP_PACK_VARIANTS['minia-pvp-emerald'];
+    updateOptionsTxtResourcePack(store.getProfileGameDir(profile), variant.filename, enable);
+    return getPvpPackStatus(store.getProfileGameDir(profile));
+  });
+
+  // MINIA Market & Cosmetics
+  ipcMain.handle('market:catalog', () => MARKET_ITEMS);
+  ipcMain.handle('market:purchaseCoins', (_, itemId) => store.purchaseMarketItemWithCoins(itemId));
+  ipcMain.handle('market:redeemCode', (_, code) => store.redeemMarketOrderCode(code));
+  ipcMain.handle('shell:openExternal', (_, url) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+      shell.openExternal(url);
+      return true;
+    }
+    return false;
+  });
+
   ipcMain.handle('extras:listScreenshots', (_, profileId) => {
     const profile = getProfileById(profileId);
     return listScreenshots(store.getProfileGameDir(profile));
@@ -565,12 +695,27 @@ function registerIpcHandlers() {
     const backupsDir = path.join(store.getState().settings.gameDir, 'backups');
     return backupWorldToZip(store.getProfileGameDir(profile), worldName, backupsDir);
   });
+
+  // Discord Rich Presence
+  ipcMain.handle('discord:getStatus', () => discordRpc.getStatus());
+  ipcMain.handle('discord:reconnect', () => {
+    const s = store.getState().settings;
+    return discordRpc.configure({
+      enabled: s.discordRpcEnabled !== false,
+      clientId: s.discordClientId || process.env.MINIA_DISCORD_CLIENT_ID || ''
+    });
+  });
 }
 
 app.whenReady().then(async () => {
   app.setAppUserModelId('com.minialauncher.app');
   const dataRoot = getManiaDataRoot();
   store = new LauncherStore(dataRoot);
+  const s = store.getState().settings;
+  discordRpc.configure({
+    enabled: s.discordRpcEnabled !== false,
+    clientId: s.discordClientId || process.env.MINIA_DISCORD_CLIENT_ID || ''
+  });
   cachedRuntimes = await detectJavaRuntimes(path.join(dataRoot, 'runtimes'));
   registerIpcHandlers();
   createWindow();

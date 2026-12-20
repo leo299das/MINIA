@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { spawn, execFile } = require('child_process');
+const { spawn, execFile, execFileSync } = require('child_process');
 const AdmZip = require('adm-zip');
 const { fastDownloadFile, runFastPool } = require('./fastDownloader');
 const { getMojangVersionJson, checkRules, mavenToRelativePath } = require('./mojangEngine');
@@ -115,7 +115,49 @@ function rebrandRustExecutable(srcExePath, dstExePath) {
   }
 
   fs.writeFileSync(dstExePath, buf);
-  return { patched: true, replacements, outputPath: dstExePath };
+
+  // Replace embedded PE icon resource (.rsrc) so Windows Taskbar & Explorer display MINIA logo instead of Horizon
+  let iconPatched = false;
+  try {
+    const { icoPath, rceditPath } = findBrandTools();
+    if (icoPath && rceditPath) {
+      execFileSync(
+        rceditPath,
+        [
+          dstExePath,
+          '--set-icon',
+          icoPath,
+          '--set-version-string',
+          'ProductName',
+          'MINIA Rust Edition',
+          '--set-version-string',
+          'FileDescription',
+          'MINIA Rust Edition'
+        ],
+        { windowsHide: true, timeout: 15000 }
+      );
+      iconPatched = true;
+    }
+  } catch {
+    // non-fatal; runtime Win32 WM_SETICON fallback still applies
+  }
+
+  return { patched: true, iconPatched, replacements, outputPath: dstExePath };
+}
+
+function findBrandTools() {
+  const icoCandidates = [
+    path.join(__dirname, '..', '..', 'build', 'icon.ico'),
+    process.resourcesPath ? path.join(process.resourcesPath, 'icon.ico') : ''
+  ].filter(Boolean);
+  const rceditCandidates = [
+    path.join(__dirname, '..', '..', 'node_modules', 'electron-winstaller', 'vendor', 'rcedit.exe'),
+    process.resourcesPath ? path.join(process.resourcesPath, 'rcedit.exe') : ''
+  ].filter(Boolean);
+  return {
+    icoPath: icoCandidates.find((p) => fs.existsSync(p)) || null,
+    rceditPath: rceditCandidates.find((p) => fs.existsSync(p)) || null
+  };
 }
 
 function findHorizonExecutables(horizonDir) {
@@ -200,7 +242,7 @@ async function getHorizonReleaseInfo() {
   };
 }
 
-const REBRAND_VERSION = '4';
+const REBRAND_VERSION = '5';
 
 function ensureRebrandedBinary(horizonDir) {
   const found = findHorizonExecutables(horizonDir);
@@ -586,42 +628,67 @@ function syncHorizonConfig(instanceDir, clientFeatures = {}) {
 function brandRustWindow(pid, horizonDir, titleText = 'MINIA Rust Edition (26.3)') {
   if (process.platform !== 'win32' || !pid) return null;
   try {
-    const srcIco = path.join(__dirname, '..', '..', 'build', 'icon.ico');
+    const { icoPath: srcIco } = findBrandTools();
     const dstIco = path.join(horizonDir, 'minia.ico');
-    if (fs.existsSync(srcIco) && !fs.existsSync(dstIco)) {
+    if (srcIco && fs.existsSync(srcIco)) {
       fs.copyFileSync(srcIco, dstIco);
     }
     const icoPath = fs.existsSync(dstIco) ? dstIco.replace(/'/g, "''") : '';
     const safeTitle = String(titleText).replace(/'/g, "''");
-    const icoSmExpr = icoPath ? `[MiniaWinBrand]::LoadImageW([IntPtr]::Zero, '${icoPath}', 1, 16, 16, 0x0010)` : '[IntPtr]::Zero';
-    const icoLgExpr = icoPath ? `[MiniaWinBrand]::LoadImageW([IntPtr]::Zero, '${icoPath}', 1, 32, 32, 0x0010)` : '[IntPtr]::Zero';
     const psScript = `
 $pidTarget = ${Number(pid)}
+Add-Type -AssemblyName System.Drawing -ErrorAction SilentlyContinue
 $code = @"
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 public class MiniaWinBrand {
+  public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool SetWindowTextW(IntPtr hWnd, string text);
-  [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
-  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr LoadImageW(IntPtr hInst, string name, uint type, int cx, int cy, uint load);
+  [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern IntPtr SendMessageW(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+  [DllImport("user32.dll", EntryPoint="SetClassLongPtrW")] public static extern IntPtr SetClassLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+  public static List<IntPtr> GetPidWindows(uint targetPid) {
+    var list = new List<IntPtr>();
+    EnumWindows((hwnd, lp) => {
+      uint pid = 0;
+      GetWindowThreadProcessId(hwnd, out pid);
+      if (pid == targetPid && IsWindowVisible(hwnd)) list.Add(hwnd);
+      return true;
+    }, IntPtr.Zero);
+    return list;
+  }
 }
 "@
 Add-Type -TypeDefinition $code -ErrorAction SilentlyContinue
-$icoSm = ${icoSmExpr}
-$icoLg = ${icoLgExpr}
-for ($i = 0; $i -lt 90; $i++) {
+$icoSm = [IntPtr]::Zero
+$icoLg = [IntPtr]::Zero
+if ('${icoPath}' -ne '' -and (Test-Path '${icoPath}')) {
+  try {
+    $dSm = New-Object System.Drawing.Icon('${icoPath}', 16, 16)
+    $dLg = New-Object System.Drawing.Icon('${icoPath}', 32, 32)
+    $icoSm = $dSm.Handle
+    $icoLg = $dLg.Handle
+  } catch {}
+}
+while ($true) {
   $proc = Get-Process -Id $pidTarget -ErrorAction SilentlyContinue
-  if (-not $proc) { break }
-  $proc.Refresh()
-  $hwnd = $proc.MainWindowHandle
-  if ($hwnd -ne [IntPtr]::Zero) {
-    if ($proc.MainWindowTitle -ne '${safeTitle}') {
-      [MiniaWinBrand]::SetWindowTextW($hwnd, '${safeTitle}') | Out-Null
+  if (-not $proc -or $proc.HasExited) { break }
+  $wins = [MiniaWinBrand]::GetPidWindows([uint32]$pidTarget)
+  foreach ($hwnd in $wins) {
+    [MiniaWinBrand]::SetWindowTextW($hwnd, '${safeTitle}') | Out-Null
+    if ($icoSm -ne [IntPtr]::Zero) {
+      [MiniaWinBrand]::SendMessageW($hwnd, 0x0080, [IntPtr]0, $icoSm) | Out-Null
+      if ([IntPtr]::Size -eq 8) { [MiniaWinBrand]::SetClassLongPtr64($hwnd, -34, $icoSm) | Out-Null }
     }
-    if ($icoSm -ne [IntPtr]::Zero) { [MiniaWinBrand]::SendMessage($hwnd, 0x0080, [IntPtr]0, $icoSm) | Out-Null }
-    if ($icoLg -ne [IntPtr]::Zero) { [MiniaWinBrand]::SendMessage($hwnd, 0x0080, [IntPtr]1, $icoLg) | Out-Null }
+    if ($icoLg -ne [IntPtr]::Zero) {
+      [MiniaWinBrand]::SendMessageW($hwnd, 0x0080, [IntPtr]1, $icoLg) | Out-Null
+      if ([IntPtr]::Size -eq 8) { [MiniaWinBrand]::SetClassLongPtr64($hwnd, -14, $icoLg) | Out-Null }
+    }
   }
-  Start-Sleep -Milliseconds 350
+  Start-Sleep -Milliseconds 450
 }
 `;
     const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
