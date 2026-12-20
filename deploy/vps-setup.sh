@@ -22,14 +22,14 @@ else
   git clone "https://github.com/${REPO_SLUG}.git" "$INSTALL_DIR"
 fi
 
-echo "==> Preparing download directory..."
+echo "==> Preparing latest download binaries..."
 mkdir -p "$INSTALL_DIR/website/downloads"
 BASE_URL="https://github.com/${REPO_SLUG}/releases/download/${RELEASE_TAG}"
 for FILE in MINIA-Launcher-Portable-1.0.0.exe MINIA-Launcher-Setup-1.0.0.exe MINIA-Launcher-Mobile-1.0.0.apk; do
-  if [[ ! -s "$INSTALL_DIR/website/downloads/$FILE" ]]; then
-    echo "Attempting download of $FILE from $BASE_URL..."
-    curl -fL "$BASE_URL/$FILE" -o "$INSTALL_DIR/website/downloads/$FILE" || echo "Note: upload $FILE to GitHub Release $RELEASE_TAG or copy via scp into $INSTALL_DIR/website/downloads/"
-  fi
+  echo "Downloading latest $FILE from $BASE_URL..."
+  curl -fL "$BASE_URL/$FILE" -o "$INSTALL_DIR/website/downloads/${FILE}.tmp" \
+    && mv -f "$INSTALL_DIR/website/downloads/${FILE}.tmp" "$INSTALL_DIR/website/downloads/$FILE" \
+    || { rm -f "$INSTALL_DIR/website/downloads/${FILE}.tmp"; echo "Note: failed to fetch $FILE from $BASE_URL"; }
 done
 
 echo "==> Configuring Nginx on port 8080 for Cloudflare Tunnel (www.minemc.sbs)..."
