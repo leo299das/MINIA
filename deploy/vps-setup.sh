@@ -25,7 +25,7 @@ fi
 echo "==> Preparing latest download binaries..."
 mkdir -p "$INSTALL_DIR/website/downloads"
 BASE_URL="https://github.com/${REPO_SLUG}/releases/download/${RELEASE_TAG}"
-for FILE in MINIA-Launcher-Portable-1.0.0.exe MINIA-Launcher-Setup-1.0.0.exe MINIA-Launcher-Mobile-1.0.0.apk; do
+for FILE in MINIA-Launcher-Portable-1.0.0.exe MINIA-Launcher-Setup-1.0.0.exe; do
   echo "Downloading latest $FILE from $BASE_URL..."
   curl -fL "$BASE_URL/$FILE" -o "$INSTALL_DIR/website/downloads/${FILE}.tmp" \
     && mv -f "$INSTALL_DIR/website/downloads/${FILE}.tmp" "$INSTALL_DIR/website/downloads/$FILE" \
