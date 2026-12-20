@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_SLUG="${1:-}"
+RELEASE_TAG="${2:-v1.0.0}"
+INSTALL_DIR="/var/www/minemc.sbs"
+
+if [[ -z "$REPO_SLUG" ]]; then
+  echo "Usage: sudo bash deploy/vps-setup.sh <github-user>/<repo-name> [release-tag]"
+  exit 1
+fi
+
+echo "==> Installing Nginx, Git & curl..."
+apt-get update -y
+apt-get install -y nginx git curl
+
+echo "==> Cloning or updating $REPO_SLUG into $INSTALL_DIR..."
+if [[ -d "$INSTALL_DIR/.git" ]]; then
+  git -C "$INSTALL_DIR" pull --ff-only
+else
+  rm -rf "$INSTALL_DIR"
+  git clone "https://github.com/${REPO_SLUG}.git" "$INSTALL_DIR"
+fi
+
+echo "==> Preparing download directory..."
+mkdir -p "$INSTALL_DIR/website/downloads"
+BASE_URL="https://github.com/${REPO_SLUG}/releases/download/${RELEASE_TAG}"
+for FILE in MINIA-Launcher-Portable-1.0.0.exe MINIA-Launcher-Setup-1.0.0.exe MINIA-Launcher-Mobile-1.0.0.apk; do
+  if [[ ! -s "$INSTALL_DIR/website/downloads/$FILE" ]]; then
+    echo "Attempting download of $FILE from $BASE_URL..."
+    curl -fL "$BASE_URL/$FILE" -o "$INSTALL_DIR/website/downloads/$FILE" || echo "Note: upload $FILE to GitHub Release $RELEASE_TAG or copy via scp into $INSTALL_DIR/website/downloads/"
+  fi
+done
+
+echo "==> Configuring Nginx for www.minemc.sbs..."
+cp "$INSTALL_DIR/deploy/nginx-minemc.sbs.conf" /etc/nginx/sites-available/minemc.sbs
+ln -sf /etc/nginx/sites-available/minemc.sbs /etc/nginx/sites-enabled/minemc.sbs
+rm -f /etc/nginx/sites-enabled/default
+
+nginx -t
+systemctl enable nginx
+systemctl restart nginx
+
+echo "DONE! Website configured for http://www.minemc.sbs (Cloudflare proxied)."

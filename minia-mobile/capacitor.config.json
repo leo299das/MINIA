@@ -1,0 +1,9 @@
+{
+  "appId": "com.minialauncher.mobile",
+  "appName": "MINIA Launcher",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#070b10"
+  }
+}

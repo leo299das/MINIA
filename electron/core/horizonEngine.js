@@ -1,0 +1,642 @@
+const fs = require('fs');
+const path = require('path');
+const { spawn, execFile } = require('child_process');
+const AdmZip = require('adm-zip');
+const { fastDownloadFile, runFastPool } = require('./fastDownloader');
+const { getMojangVersionJson, checkRules, mavenToRelativePath } = require('./mojangEngine');
+const { ensureCompatibleJava } = require('./javaManager');
+
+const HORIZON_NIGHTLY_API = 'https://api.github.com/repos/horizon-rust/horizon/releases/tags/nightly';
+
+function sanitizeEngineMessage(text) {
+  return String(text || '')
+    .replace(/Horizon Nightly/gi, 'MINIA Rust Build')
+    .replace(/Horizon Launcher/gi, 'MINIA Launcher')
+    .replace(/Horizon renderer:/gi, 'MINIA Gfx Engine:')
+    .replace(/Rust based minecraft client/gi, 'MINIA Rust Edition (Vulkan)')
+    .replace(/horizon-prepare/gi, 'minia-prepare')
+    .replace(/horizon-client/gi, 'minia-rust')
+    .replace(/\bHorizon\b/g, 'MINIA');
+}
+
+function getPeRdataBounds(buf) {
+  if (!buf || buf.length < 0x100 || buf[0] !== 0x4d || buf[1] !== 0x5a) {
+    return null;
+  }
+  const pe = buf.readUInt32LE(0x3c);
+  if (pe + 24 >= buf.length || buf.subarray(pe, pe + 4).toString('ascii') !== 'PE\0\0') {
+    return null;
+  }
+  const numSec = buf.readUInt16LE(pe + 6);
+  const optSize = buf.readUInt16LE(pe + 20);
+  let off = pe + 24 + optSize;
+  for (let i = 0; i < numSec && off + 40 <= buf.length; i++) {
+    const name = buf.subarray(off, off + 8).toString('utf8').replace(/\0/g, '');
+    if (name === '.rdata') {
+      const rawSize = buf.readUInt32LE(off + 16);
+      const rawPtr = buf.readUInt32LE(off + 20);
+      if (rawPtr > 0 && rawPtr + rawSize <= buf.length) {
+        return { start: rawPtr, end: rawPtr + rawSize };
+      }
+    }
+    off += 40;
+  }
+  return null;
+}
+
+/**
+ * Rebrands user-visible display strings inside the `.rdata` PE section using
+ * exact equal-byte-length replacements so Rust `&'static str` slice offsets and
+ * executable integrity stay untouched.
+ */
+function rebrandRustExecutable(srcExePath, dstExePath) {
+  if (!srcExePath || !fs.existsSync(srcExePath)) {
+    return { patched: false, reason: 'missing-source' };
+  }
+  const raw = fs.readFileSync(srcExePath);
+  const bounds = getPeRdataBounds(raw);
+  if (!bounds) {
+    if (srcExePath !== dstExePath) {
+      fs.copyFileSync(srcExePath, dstExePath);
+    }
+    return { patched: false, reason: 'not-pe' };
+  }
+
+  const buf = Buffer.from(raw);
+  const rules = [
+    ['Rust based minecraft client', 'MINIA Rust Edition (Vulkan)'],
+    ['Geist SemiBoldHorizonGeist Mono', 'Geist SemiBold MINIA Geist Mono'],
+    ['Horizon \u2014 Minecraft', ' MINIA  \u2014 Minecraft'],
+    ['Horizon renderer:', 'MINIA Gfx Engine:'],
+    ['Horizon graphics', 'MINIA   graphics'],
+    ['Horizon Settings', 'MINIA   Settings'],
+    ['Horizon Launcher', 'MINIA   Launcher'],
+    ['Horizon Extras', 'MINIA   Extras'],
+    ['Horizon terrain', 'MINIA   terrain'],
+    ['Horizon GPU', 'MINIA   GPU'],
+    ['Horizon (play with friends)', 'MINIA   (play with friends)'],
+    ['\x08Horizon ', '\x08MINIA - '],
+    ['\x07Horizon', '\x07 MINIA '],
+    ['Horizon: ', 'MINIA  : '],
+    ['Horizon\0', ' MINIA \0']
+  ];
+
+  let replacements = 0;
+  for (const [from, to] of rules) {
+    const fromBuf = Buffer.from(from, 'utf8');
+    const toBuf = Buffer.from(to, 'utf8');
+    if (fromBuf.length !== toBuf.length) {
+      throw new Error(`Rebrand byte length mismatch: "${from}" (${fromBuf.length}) vs "${to}" (${toBuf.length})`);
+    }
+    let pos = bounds.start;
+    while ((pos = buf.indexOf(fromBuf, pos)) !== -1 && pos + fromBuf.length <= bounds.end) {
+      toBuf.copy(buf, pos);
+      replacements++;
+      pos += fromBuf.length;
+    }
+  }
+
+  // Splash title directly precedes the splash subtitle in .rdata
+  const subKey = Buffer.from('MINIA Rust Edition (Vulkan)', 'utf8');
+  let subPos = bounds.start;
+  while ((subPos = buf.indexOf(subKey, subPos)) !== -1 && subPos + subKey.length <= bounds.end) {
+    if (subPos >= 7 && buf.subarray(subPos - 7, subPos).toString('utf8') === 'Horizon') {
+      buf.write(' MINIA ', subPos - 7, 'utf8');
+      replacements++;
+    }
+    subPos += subKey.length;
+  }
+
+  fs.writeFileSync(dstExePath, buf);
+  return { patched: true, replacements, outputPath: dstExePath };
+}
+
+function findHorizonExecutables(horizonDir) {
+  if (!fs.existsSync(horizonDir)) {
+    return { exePath: null, rawExePath: null, prepareExePath: null, rootDir: null };
+  }
+
+  const searchDirs = [horizonDir];
+  try {
+    const entries = fs.readdirSync(horizonDir, { withFileTypes: true });
+    for (const e of entries) {
+      if (e.isDirectory()) {
+        searchDirs.push(path.join(horizonDir, e.name));
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  for (const dir of searchDirs) {
+    const miniaPath = path.join(dir, 'minia-rust.exe');
+    const rawCandidates = [
+      path.join(dir, 'horizon-client.exe'),
+      path.join(dir, 'horizon.exe')
+    ];
+    const rawExePath = rawCandidates.find((p) => fs.existsSync(p)) || null;
+    const exePath = fs.existsSync(miniaPath) ? miniaPath : rawExePath;
+    if (exePath) {
+      const prepareCandidate = path.join(dir, 'horizon-prepare.exe');
+      return {
+        exePath,
+        rawExePath,
+        prepareExePath: fs.existsSync(prepareCandidate) ? prepareCandidate : null,
+        rootDir: dir
+      };
+    }
+  }
+
+  return { exePath: null, rawExePath: null, prepareExePath: null, rootDir: null };
+}
+
+function getHorizonStatus(horizonDir) {
+  const { exePath, rawExePath, prepareExePath, rootDir } = findHorizonExecutables(horizonDir);
+  const metaPath = path.join(horizonDir, 'horizon-meta.json');
+  let meta = null;
+  if (fs.existsSync(metaPath)) {
+    try {
+      meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    } catch {
+      meta = null;
+    }
+  }
+  return {
+    installed: Boolean(exePath),
+    exePath,
+    rawExePath,
+    prepareExePath,
+    rootDir,
+    version: meta?.tag || (exePath ? 'minia-26.3' : null),
+    installedAt: meta?.installedAt || null
+  };
+}
+
+async function getHorizonReleaseInfo() {
+  const res = await fetch(HORIZON_NIGHTLY_API, {
+    headers: { 'User-Agent': 'MINIALauncher/1.0.0' }
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch MINIA Rust engine metadata: HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  const assetName = process.arch === 'arm64' ? 'horizon-windows-arm64.zip' : 'horizon-windows-x64.zip';
+  const asset = (data.assets || []).find((a) => a.name === assetName);
+  const shaAsset = (data.assets || []).find((a) => a.name === 'SHA256SUMS');
+  return {
+    tag: data.tag_name || 'nightly',
+    publishedAt: data.published_at,
+    assetName,
+    downloadUrl: asset?.browser_download_url || null,
+    sizeBytes: asset?.size || 0,
+    shaUrl: shaAsset?.browser_download_url || null
+  };
+}
+
+const REBRAND_VERSION = '2';
+
+function ensureRebrandedBinary(horizonDir) {
+  const found = findHorizonExecutables(horizonDir);
+  if (!found.rootDir || !found.rawExePath) return found;
+  const miniaExePath = path.join(found.rootDir, 'minia-rust.exe');
+  const verPath = path.join(found.rootDir, 'minia-rust.ver');
+  const rawStat = fs.statSync(found.rawExePath);
+  const currentVer = fs.existsSync(verPath) ? fs.readFileSync(verPath, 'utf8').trim() : '';
+  const needsPatch =
+    !fs.existsSync(miniaExePath) ||
+    currentVer !== REBRAND_VERSION ||
+    fs.statSync(miniaExePath).mtimeMs < rawStat.mtimeMs;
+  if (needsPatch) {
+    rebrandRustExecutable(found.rawExePath, miniaExePath);
+    try {
+      fs.writeFileSync(verPath, REBRAND_VERSION, 'utf8');
+    } catch {
+      // ignore
+    }
+  }
+  return findHorizonExecutables(horizonDir);
+}
+
+async function installHorizonRust(horizonDir, onProgress) {
+  fs.mkdirSync(horizonDir, { recursive: true });
+  onProgress?.({ stage: 'Fetching MINIA Rust Edition metadata...', percent: 5 });
+  const info = await getHorizonReleaseInfo();
+  if (!info.downloadUrl) {
+    throw new Error(`No Windows binary (${info.assetName}) found for MINIA Rust Edition.`);
+  }
+
+  let expectedSha = '';
+  if (info.shaUrl) {
+    try {
+      const shaRes = await fetch(info.shaUrl, { headers: { 'User-Agent': 'MINIALauncher/1.0.0' } });
+      if (shaRes.ok) {
+        const text = await shaRes.text();
+        const line = text.split(/\r?\n/).find((l) => l.includes(info.assetName));
+        if (line) expectedSha = line.trim().split(/\s+/)[0];
+      }
+    } catch {
+      // optional checksum check
+    }
+  }
+
+  onProgress?.({ stage: 'Downloading MINIA Rust Edition (multi-stream)...', percent: 12 });
+  const zipPath = path.join(horizonDir, info.assetName);
+  await fastDownloadFile(info.downloadUrl, zipPath, {
+    sha256: expectedSha || undefined,
+    expectedSize: info.sizeBytes || undefined,
+    connections: 12,
+    onProgress: (p) => {
+      onProgress?.({
+        stage: `Downloading MINIA Rust Edition (${Math.round((p.downloaded / 1048576) * 10) / 10} MB)...`,
+        percent: 12 + Math.round((p.percent || 0) * 0.65)
+      });
+    }
+  });
+
+  onProgress?.({ stage: 'Extracting MINIA Rust Edition...', percent: 80 });
+  const zip = new AdmZip(zipPath);
+  zip.extractAllTo(horizonDir, true);
+  try {
+    fs.unlinkSync(zipPath);
+  } catch {
+    // ignore cleanup errors
+  }
+
+  onProgress?.({ stage: 'Applying MINIA branding to Rust runtime...', percent: 94 });
+  ensureRebrandedBinary(horizonDir);
+
+  fs.writeFileSync(
+    path.join(horizonDir, 'horizon-meta.json'),
+    JSON.stringify({ tag: info.tag, publishedAt: info.publishedAt, installedAt: new Date().toISOString() }, null, 2),
+    'utf8'
+  );
+  onProgress?.({ stage: 'MINIA Rust Edition ready!', percent: 100 });
+  return getHorizonStatus(horizonDir);
+}
+
+function checkPreparedResources(prepareExePath, rootDir, resourcesDir) {
+  return new Promise((resolve) => {
+    execFile(
+      prepareExePath,
+      ['--check', '--root', rootDir, '--output', resourcesDir],
+      { cwd: rootDir, timeout: 15000 },
+      (err) => resolve(!err)
+    );
+  });
+}
+
+async function ensureMojangFilesForRust({ sharedDir, versionId = '26.3', onProgress, onLog }) {
+  onProgress?.({ stage: `Checking Mojang ${versionId} game files for Rust prep...`, percent: 10 });
+  const versionJson = await getMojangVersionJson(versionId, sharedDir);
+  const versionDir = path.join(sharedDir, 'versions', versionId);
+  fs.mkdirSync(versionDir, { recursive: true });
+  const versionJsonPath = path.join(versionDir, `${versionId}.json`);
+  const clientJarPath = path.join(versionDir, `${versionId}.jar`);
+  const serverJarPath = path.join(versionDir, `${versionId}-server.jar`);
+
+  const jobs = [];
+  if (versionJson.downloads?.client?.url) {
+    jobs.push({
+      url: versionJson.downloads.client.url,
+      destPath: clientJarPath,
+      sha1: versionJson.downloads.client.sha1,
+      expectedSize: versionJson.downloads.client.size
+    });
+  }
+  if (versionJson.downloads?.server?.url) {
+    jobs.push({
+      url: versionJson.downloads.server.url,
+      destPath: serverJarPath,
+      sha1: versionJson.downloads.server.sha1,
+      expectedSize: versionJson.downloads.server.size
+    });
+  }
+
+  for (const lib of versionJson.libraries || []) {
+    if (!checkRules(lib.rules)) continue;
+    const art = lib.downloads?.artifact;
+    if (art?.url) {
+      const rel = art.path || mavenToRelativePath(lib.name);
+      if (rel) {
+        jobs.push({
+          url: art.url,
+          destPath: path.join(sharedDir, 'libraries', rel),
+          sha1: art.sha1,
+          expectedSize: art.size
+        });
+      }
+    }
+  }
+
+  const assetIndexId = versionJson.assetIndex?.id || versionJson.assets || versionId;
+  const assetIndexPath = path.join(sharedDir, 'assets', 'indexes', `${assetIndexId}.json`);
+  if (versionJson.assetIndex?.url) {
+    await fastDownloadFile(versionJson.assetIndex.url, assetIndexPath, {
+      sha1: versionJson.assetIndex.sha1,
+      expectedSize: versionJson.assetIndex.size,
+      fastCheck: true
+    });
+  }
+
+  if (fs.existsSync(assetIndexPath)) {
+    const assetData = JSON.parse(fs.readFileSync(assetIndexPath, 'utf8'));
+    for (const obj of Object.values(assetData.objects || {})) {
+      const prefix = obj.hash.slice(0, 2);
+      jobs.push({
+        url: `https://resources.download.minecraft.net/${prefix}/${obj.hash}`,
+        destPath: path.join(sharedDir, 'assets', 'objects', prefix, obj.hash),
+        sha1: obj.hash,
+        expectedSize: obj.size
+      });
+    }
+  }
+
+  onLog?.(`[MINIA Rust] Verifying ${jobs.length} Mojang ${versionId} files...`);
+  await runFastPool(
+    jobs,
+    async (job) => {
+      await fastDownloadFile(job.url, job.destPath, {
+        sha1: job.sha1,
+        expectedSize: job.expectedSize,
+        fastCheck: true
+      });
+    },
+    36,
+    (done, total) => {
+      if (done === total || done % 250 === 0) {
+        onProgress?.({
+          stage: `Syncing Minecraft ${versionId} resources (${done}/${total})...`,
+          percent: 15 + Math.round((done / Math.max(1, total)) * 45)
+        });
+      }
+    }
+  );
+
+  return {
+    versionJsonPath,
+    clientJarPath,
+    serverJarPath: fs.existsSync(serverJarPath) ? serverJarPath : '',
+    librariesDir: path.join(sharedDir, 'libraries'),
+    assetsDir: path.join(sharedDir, 'assets'),
+    requiredJavaMajor: versionJson.javaVersion?.majorVersion || 25
+  };
+}
+
+async function ensureHorizonResourcesPrepared({
+  rootDir,
+  prepareExePath,
+  sharedDir,
+  runtimes,
+  runtimesDir,
+  versionId = '26.3',
+  onProgress,
+  onLog
+}) {
+  const resourcesDir = path.join(rootDir, '.local', 'minia-rust', versionId);
+  const legacyResourcesDir = path.join(rootDir, '.local', 'horizon-client', versionId);
+  const activeResourcesDir = fs.existsSync(legacyResourcesDir) && !fs.existsSync(resourcesDir)
+    ? legacyResourcesDir
+    : resourcesDir;
+
+  if (!prepareExePath || !fs.existsSync(prepareExePath)) {
+    return activeResourcesDir;
+  }
+
+  const ready = await checkPreparedResources(prepareExePath, rootDir, activeResourcesDir);
+  if (ready) {
+    return activeResourcesDir;
+  }
+
+  onLog?.(`[MINIA Rust] Running one-time resource prep for Minecraft ${versionId}...`);
+  const mojangFiles = await ensureMojangFilesForRust({ sharedDir, versionId, onProgress, onLog });
+
+  onProgress?.({ stage: `Checking Java ${mojangFiles.requiredJavaMajor} for resource prep...`, percent: 62 });
+  const javaRuntime = await ensureCompatibleJava(
+    runtimes,
+    mojangFiles.requiredJavaMajor,
+    runtimesDir,
+    (p) => onProgress?.({ stage: p.stage, percent: 62 + Math.round((p.percent || 0) * 0.14) })
+  );
+  const javaHome = path.dirname(path.dirname(javaRuntime.path));
+
+  fs.mkdirSync(activeResourcesDir, { recursive: true });
+  const args = [
+    '--prepare',
+    '--complete',
+    '--root',
+    rootDir,
+    '--output',
+    activeResourcesDir,
+    '--version-json',
+    mojangFiles.versionJsonPath,
+    '--client-jar',
+    mojangFiles.clientJarPath,
+    '--libraries-dir',
+    mojangFiles.librariesDir,
+    '--assets-dir',
+    mojangFiles.assetsDir,
+    '--java-home',
+    javaHome,
+    '--progress',
+    'json'
+  ];
+  if (mojangFiles.serverJarPath) {
+    args.push('--server-jar', mojangFiles.serverJarPath);
+  }
+
+  await new Promise((resolve, reject) => {
+    const prep = spawn(prepareExePath, args, {
+      cwd: rootDir,
+      windowsHide: true,
+      env: { ...process.env, JAVA_HOME: javaHome }
+    });
+
+    let lastErr = '';
+    const handleLine = (rawLine, isErr = false) => {
+      const line = rawLine.trim();
+      if (!line) return;
+      if (line.startsWith('{')) {
+        try {
+          const obj = JSON.parse(line);
+          if (obj.message) onLog?.(`[MINIA Prep] ${sanitizeEngineMessage(obj.message)}`);
+          if (typeof obj.fraction === 'number') {
+            onProgress?.({
+              stage: `Preparing MINIA Rust ${versionId} resources...`,
+              percent: 76 + Math.round(obj.fraction * 22)
+            });
+          }
+          if (obj.error) lastErr = sanitizeEngineMessage(obj.error);
+          return;
+        } catch {
+          // fall through
+        }
+      }
+      const clean = sanitizeEngineMessage(line);
+      if (isErr) lastErr = clean;
+      onLog?.(`[MINIA Prep] ${clean}`);
+    };
+
+    prep.stdout.on('data', (d) => d.toString().split(/\r?\n/).forEach((l) => handleLine(l, false)));
+    prep.stderr.on('data', (d) => d.toString().split(/\r?\n/).forEach((l) => handleLine(l, true)));
+    prep.on('error', reject);
+    prep.on('exit', (code) => {
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error(`MINIA resource preparation exited with code ${code}${lastErr ? `: ${lastErr}` : ''}`));
+      }
+    });
+  });
+
+  return activeResourcesDir;
+}
+
+function syncHorizonConfig(instanceDir, clientFeatures = {}) {
+  fs.mkdirSync(instanceDir, { recursive: true });
+  const cfgPath = path.join(instanceDir, 'minia-client.cfg');
+  const lines = [
+    '# Auto-generated by MINIA Launcher (Rust Edition + Client HUD)',
+    `resolution_scale:${Number(clientFeatures.resolutionScale) || 100}`,
+    `graphics_api:${clientFeatures.graphicsApi || 'auto'}`,
+    `hdr:${Boolean(clientFeatures.hdrEnabled)}`,
+    `fullbright:${Boolean(clientFeatures.fullbright)}`,
+    `dynamic_lights:${Boolean(clientFeatures.dynamicLights)}`,
+    `hide_block_break_particles:${Boolean(clientFeatures.hideBlockBreakParticles)}`,
+    `zoom_key:${Boolean(clientFeatures.quickZoom)}`,
+    `minimap:${Boolean(clientFeatures.minimap)}`,
+    `waypoints:${Boolean(clientFeatures.waypoints)}`,
+    `better_chat:${Boolean(clientFeatures.betterChat)}`,
+    `mouse_tweaks:${Boolean(clientFeatures.mouseTweaks)}`,
+    `inventory_sort:${Boolean(clientFeatures.inventorySort)}`,
+    `auto_reconnect:${Boolean(clientFeatures.autoReconnect)}`,
+    `own_nametag:${Boolean(clientFeatures.ownNameTag)}`,
+    `hud_fps:${Boolean(clientFeatures.hudFps)}`,
+    `hud_coords:${Boolean(clientFeatures.hudCoords)}`,
+    `hud_ping:${Boolean(clientFeatures.hudPing)}`,
+    `hud_cps:${Boolean(clientFeatures.hudCps)}`,
+    `hud_keystrokes:${Boolean(clientFeatures.hudKeystrokes)}`,
+    `hud_armor:${Boolean(clientFeatures.hudArmor)}`,
+    `hud_potions:${Boolean(clientFeatures.hudPotions)}`,
+    `hud_reach:${Boolean(clientFeatures.hudReach)}`,
+    `custom_crosshair:${Boolean(clientFeatures.customCrosshair)}`,
+    `clear_water:${Boolean(clientFeatures.clearWater)}`,
+    `clear_lava:${Boolean(clientFeatures.clearLava)}`,
+    `fixed_time:${clientFeatures.fixedTime || 'off'}`,
+    `cosmetic_hat:${clientFeatures.cosmeticHat || 'none'}`,
+    `cosmetic_back:${clientFeatures.cosmeticBack || 'emerald-cape'}`,
+    `cosmetic_pet:${clientFeatures.cosmeticPet || 'none'}`,
+    `cosmetic_aura:${clientFeatures.cosmeticAura || 'none'}`,
+    `cosmetics_visible:${clientFeatures.cosmeticsVisible !== false}`,
+    `fast_launch:${clientFeatures.fastLaunch !== false}`
+  ];
+  fs.writeFileSync(cfgPath, lines.join('\n') + '\n', 'utf8');
+  return cfgPath;
+}
+
+async function launchHorizonRust({
+  horizonDir,
+  profile,
+  account,
+  instanceDir,
+  sharedDir,
+  runtimes = [],
+  runtimesDir,
+  clientFeatures,
+  quickPlayServer,
+  onProgress,
+  onLog,
+  onExit
+}) {
+  let found = ensureRebrandedBinary(horizonDir);
+  if (!found.exePath) {
+    await installHorizonRust(horizonDir, onProgress);
+    found = ensureRebrandedBinary(horizonDir);
+  }
+  if (!found.exePath) {
+    throw new Error('MINIA Rust executable could not be found after installation.');
+  }
+
+  fs.mkdirSync(instanceDir, { recursive: true });
+  syncHorizonConfig(instanceDir, clientFeatures);
+
+  const versionId = profile.version || '26.3';
+  const resourcesDir = await ensureHorizonResourcesPrepared({
+    rootDir: found.rootDir || horizonDir,
+    prepareExePath: found.prepareExePath,
+    sharedDir,
+    runtimes,
+    runtimesDir,
+    versionId,
+    onProgress,
+    onLog
+  });
+
+  onProgress?.({ stage: 'Launching MINIA Rust Edition...', percent: 100 });
+  const args = [
+    '--resources',
+    resourcesDir,
+    '--width',
+    String(profile.width || 1280),
+    '--height',
+    String(profile.height || 720),
+    '--name',
+    account.username,
+    '--game-dir',
+    instanceDir,
+    '--home',
+    path.join(instanceDir, 'minia-home')
+  ];
+  if (profile.fullscreen) {
+    args.push('--fullscreen');
+  }
+  if (quickPlayServer?.address) {
+    args.push('--quickPlayMultiplayer', `${quickPlayServer.address}:${quickPlayServer.port || 25565}`);
+  }
+
+  const env = { ...process.env };
+  if (clientFeatures?.graphicsApi && clientFeatures.graphicsApi !== 'auto') {
+    env.HORIZON_GRAPHICS_API = clientFeatures.graphicsApi;
+  }
+  if (clientFeatures?.hdrEnabled) {
+    env.HORIZON_HDR_OUTPUT = 'on';
+  }
+
+  onLog?.(`[MINIA Rust] Starting MINIA Rust Client (${path.basename(found.exePath)})`);
+  onLog?.(`[MINIA Rust] Instance: ${instanceDir} | Player: ${account.username}`);
+
+  const startedAt = Date.now();
+  const child = spawn(found.exePath, args, {
+    cwd: found.rootDir || path.dirname(found.exePath),
+    env,
+    windowsHide: false
+  });
+
+  child.stdout?.on('data', (d) => {
+    d.toString().split(/\r?\n/).forEach((l) => l && onLog?.(sanitizeEngineMessage(l)));
+  });
+  child.stderr?.on('data', (d) => {
+    d.toString().split(/\r?\n/).forEach((l) => l && onLog?.(sanitizeEngineMessage(l)));
+  });
+  child.on('exit', (code, signal) => {
+    onExit?.({
+      code,
+      signal,
+      durationMin: Math.max(1, Math.round((Date.now() - startedAt) / 60000))
+    });
+  });
+
+  return child;
+}
+
+module.exports = {
+  sanitizeEngineMessage,
+  rebrandRustExecutable,
+  findHorizonExecutables,
+  getHorizonStatus,
+  getHorizonReleaseInfo,
+  installHorizonRust,
+  checkPreparedResources,
+  ensureHorizonResourcesPrepared,
+  syncHorizonConfig,
+  launchHorizonRust
+};

@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+minia-mobile/node_modules/
+
+# Build outputs
+dist/
+release/
+minia-mobile/dist/
+minia-mobile/release/
+
+# Compiled binaries (>100 MB exceeds GitHub Git file limit; upload via GitHub Releases v1.0.0)
+website/downloads/*.exe
+website/downloads/*.apk
+
+# Android / Gradle local artifacts
+minia-mobile/android/.gradle/
+minia-mobile/android/build/
+minia-mobile/android/app/build/
+minia-mobile/android/local.properties
+minia-mobile/android/capacitor-cordova-android-plugins/
+
+# IDE & OS
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db

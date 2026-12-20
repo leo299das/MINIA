@@ -1,0 +1,18 @@
+{
+  "name": "MINIA Launcher Mobile",
+  "short_name": "MINIA",
+  "description": "High-FPS Minecraft Java & Rust Edition Launcher for Low-End Android Phones",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070b10",
+  "theme_color": "#22c55e",
+  "icons": [
+    {
+      "src": "./minia-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

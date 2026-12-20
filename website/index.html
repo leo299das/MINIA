@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MINIA Launcher — High-FPS Minecraft Java &amp; Native Engine</title>
+    <link rel="icon" type="image/png" href="./assets/icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!-- Navbar -->
+    <nav class="navbar">
+      <div class="nav-inner">
+        <a href="#" class="brand">
+          <img src="./assets/icon.png" alt="MINIA Launcher" width="30" height="30" style="border-radius: 7px" />
+          <span>MINIA Launcher</span>
+        </a>
+
+        <div class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#editions">Dual Engine</a>
+          <a href="#partner">Partner Server</a>
+          <a href="#quickstart">Quick Start</a>
+        </div>
+
+        <a href="#download" class="btn-primary" style="padding: 9px 16px; font-size: 13.5px">
+          Download
+        </a>
+      </div>
+    </nav>
+
+    <!-- Hero + Direct Download -->
+    <section class="hero" id="download">
+      <div class="container hero-grid">
+        <div>
+          <span class="pill">v1.0.0 • Windows (.EXE) &amp; Android (.APK) • Java + Rust Edition</span>
+          <h1>
+            Play Minecraft Cleaner &amp; Faster with <span>MINIA Launcher</span>
+          </h1>
+          <p class="hero-sub">
+            A studio-grade, zero-bloat Minecraft launcher built for maximum FPS on PC and low-end Android phones. Run every Java Edition version
+            (from <strong>1.11.2</strong> &amp; <strong>1.20.4</strong> up to <strong>26.4</strong>) or switch to the
+            <strong>MINIA Rust Edition (26.3 Vulkan)</strong> — complete with Modrinth Mods, Modpacks, Shaders,
+            Resource Packs, Local Accounts, and built-in MINIA Client HUD tools.
+          </p>
+
+          <div class="cta-row">
+            <a href="./downloads/MINIA-Launcher-Portable-1.0.0.exe" download class="btn-primary">
+              Download Windows (.exe)
+            </a>
+            <a href="./downloads/MINIA-Launcher-Mobile-1.0.0.apk" download class="btn-primary" style="background: linear-gradient(135deg, #38bdf8, #0284c7); color: #04121e">
+              Download Android (.apk)
+            </a>
+            <a href="./downloads/MINIA-Launcher-Setup-1.0.0.exe" download class="btn-secondary">
+              Windows Setup (.exe)
+            </a>
+          </div>
+        </div>
+
+        <!-- Download Info Box -->
+        <div class="download-box">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <img src="./assets/icon.png" alt="MINIA Logo" width="42" height="42" style="border-radius: 9px" />
+              <strong style="font-size: 17px">Official Release Builds</strong>
+            </div>
+            <span class="pill" style="margin: 0">Ready to Play</span>
+          </div>
+
+          <div class="meta-row">
+            <span>Version</span>
+            <strong class="font-mono">1.0.0</strong>
+          </div>
+          <div class="meta-row">
+            <span>Windows Portable (.exe)</span>
+            <strong class="font-mono" id="portable-size">108.9 MB</strong>
+          </div>
+          <div class="meta-row">
+            <span>Windows Setup (.exe)</span>
+            <strong class="font-mono" id="setup-size">120.7 MB</strong>
+          </div>
+          <div class="meta-row">
+            <span>Android Mobile (.apk)</span>
+            <strong class="font-mono" id="apk-size">6.7 MB (Android 8.0+)</strong>
+          </div>
+          <div class="meta-row" style="border-bottom: none">
+            <span>Requirements</span>
+            <strong>Win 10/11 x64 or Android 8+</strong>
+          </div>
+
+          <a href="./downloads/MINIA-Launcher-Mobile-1.0.0.apk" download class="btn-primary" style="justify-content: center">
+            Direct Download Android APK
+          </a>
+          <p style="font-size: 12px; color: var(--muted); text-align: center">
+            Self-contained APK optimized for 2–4 GB RAM low-end phones (Java + Rust Edition).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Partner Server Banner -->
+    <section class="section" id="partner" style="padding-bottom: 16px">
+      <div class="container">
+        <div class="card partner-banner">
+          <div>
+            <span class="pill" style="margin-bottom: 8px">Official Partner Server</span>
+            <h2 style="font-size: 24px; margin-bottom: 4px">MineMC Network</h2>
+            <p style="color: var(--muted); font-size: 14px">
+              Integrated directly into MINIA Launcher's home screen with live player count, ping latency, and 1-click Direct Join.
+            </p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <span class="ip-pill font-mono">play.minemc.sbs</span>
+            <button class="btn-primary" data-copy-ip="play.minemc.sbs" style="padding: 10px 18px; font-size: 13.5px">
+              Copy Server IP
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Every Launcher Feature -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-header">
+          <h2>Everything Inside MINIA Launcher</h2>
+          <p>
+            Every performance engine, mod workflow, client overlay, and mobile optimization designed as one unified MINIA experience.
+          </p>
+        </div>
+
+        <div class="grid-3">
+          <div class="card feature-card">
+            <h3><span class="feature-icon">1</span> Dual-Engine Architecture</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Switch cleanly between classic Java Edition and the native MINIA engine.
+            </p>
+            <ul class="feature-list">
+              <li>All 900+ Mojang Java versions (1.0, 1.11.2, 1.20.4, 26.4 &amp; snapshots)</li>
+              <li>Vanilla, Fabric &amp; Quilt loader auto-installation</li>
+              <li>MINIA Native Engine (26.3) with Vulkan / DX12 rendering</li>
+              <li>Automatic one-time 26.3 asset preparation pipeline</li>
+              <li>Isolated per-profile instance folders so mods never clash</li>
+            </ul>
+          </div>
+
+          <div class="card feature-card">
+            <h3><span class="feature-icon">2</span> FPS Boost &amp; Turbo Stack</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Built to eliminate micro-stutter and maximize framerates on low and high-end hardware.
+            </p>
+            <ul class="feature-list">
+              <li>1-Click MINIA FPS Pack: Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling, Dynamic FPS</li>
+              <li>1-Click MINIA Turbo Stack: Iris Shaders, Zoomify, Mod Menu, AppleSkin &amp; Continuity</li>
+              <li>Tuned JVM Garbage Collection: MINIA Ultra G1GC &amp; ZGC Ultra Low-Latency</li>
+              <li>Interactive RAM allocation slider with system memory HUD</li>
+              <li>Safe <span class="font-mono">options.txt</span> video optimizer with 1-click backup &amp; restore</li>
+            </ul>
+          </div>
+
+          <div class="card feature-card">
+            <h3><span class="feature-icon">3</span> Mods, Modpacks, Shaders &amp; Packs</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Dedicated tabs powered by live Modrinth v2 API integration.
+            </p>
+            <ul class="feature-list">
+              <li>Dedicated <strong>Mods</strong> browser with automatic dependency resolution</li>
+              <li>Real <strong>Modpacks</strong> (<span class="font-mono">.mrpack</span>) installer creating ready-to-play profiles</li>
+              <li>Dedicated <strong>Resource Packs</strong> &amp; <strong>Shaders</strong> downloaders</li>
+              <li>Manage installed <span class="font-mono">.jar</span> and <span class="font-mono">.zip</span> files (enable, disable, delete, import)</li>
+            </ul>
+          </div>
+
+          <div class="card feature-card">
+            <h3><span class="feature-icon">4</span> MINIA Client, PvP &amp; HUD</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              All MINIA client widgets, fair-play overlays, and cosmetics configurable directly in-app.
+            </p>
+            <ul class="feature-list">
+              <li>Dynamic Resolution Scaling (25%–100%), HDR output, Fullbright &amp; Dynamic Lights</li>
+              <li>Fair-Play HUD Widgets: FPS, Coords, Ping, CPS, Keystrokes, Armor, Potions &amp; Reach</li>
+              <li>Corner Minimap, Waypoints, Quick Zoom (C), Better Chat &amp; Mouse Tweaks</li>
+              <li>Custom Crosshair, Clear Water/Lava, Fixed Time &amp; Auto-Reconnect</li>
+              <li>Wardrobe Cosmetics: Hats, MINIA Emerald / MineMC Capes, Wings, Pets &amp; Auras</li>
+            </ul>
+          </div>
+
+          <div class="card feature-card">
+            <h3><span class="feature-icon">5</span> Local Offline Accounts &amp; Skins</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Play immediately with local offline accounts — no Microsoft login barrier.
+            </p>
+            <ul class="feature-list">
+              <li>Create, edit &amp; switch multiple local accounts in 1 click</li>
+              <li>Deterministic Mojang-compatible offline UUIDv3 generation</li>
+              <li>Pixel-crisp skin presets (Steve, Alex, Creeper, Enderman, Knight)</li>
+              <li>Upload any custom <span class="font-mono">.png</span> Minecraft skin file for avatar preview</li>
+            </ul>
+          </div>
+
+          <div class="card feature-card">
+            <h3><span class="feature-icon">6</span> Speed Engine &amp; Mobile App</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Multi-stream desktop downloads plus our self-contained Android APK for low-end phones.
+            </p>
+            <ul class="feature-list">
+              <li>12-stream parallel byte-range downloads + 36-worker Keep-Alive asset pool</li>
+              <li>Fast Launch cache skipping redundant file checks on repeat launches</li>
+              <li>Live TCP Server Radar, World ZIP Backups, Screenshots Gallery &amp; Crash Analyzer</li>
+              <li>MINIA Mobile APK: Potato / Balanced presets, GL4ES / Vulkan &amp; Touch HUD</li>
+              <li>Auto Java detection + 1-click Temurin Java 8 / 21 / 25 runtime management</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Editions Comparison -->
+    <section class="section section-alt" id="editions">
+      <div class="container">
+        <div class="section-header">
+          <h2>Choose Your Engine Anytime</h2>
+          <p>Switch between Java Edition and MINIA Rust Edition on the Home screen in a single click.</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <span class="pill">Java Edition</span>
+            <h3 style="font-size: 20px; margin-bottom: 10px">Maximum Mod &amp; Version Compatibility</h3>
+            <ul class="feature-list">
+              <li>Play every Minecraft version from 1.0 &amp; 1.11.2 to 1.20.4 and 26.4</li>
+              <li>Run Fabric, Quilt, or Vanilla profiles with full Modrinth `.jar` &amp; `.mrpack` support</li>
+              <li>1-Click MINIA FPS Pack + Turbo QoL stack + custom JVM GC presets</li>
+              <li>Auto-matched Java 8 / 17 / 21 / 25 runtime management</li>
+            </ul>
+          </div>
+
+          <div class="card" style="border-color: var(--border-accent)">
+            <span class="pill">MINIA Rust Edition</span>
+            <h3 style="font-size: 20px; margin-bottom: 10px">Native Vulkan / DX12 Performance</h3>
+            <ul class="feature-list">
+              <li>High-FPS native Rust 26.3 runtime rebranded for MINIA (<span class="font-mono">minia-rust.exe</span>) with zero JVM GC spikes</li>
+              <li>Built-in Dynamic Lights, Minimap, Waypoints, HDR, and up to 128-chunk view distance</li>
+              <li>Clean self-contained desktop and mobile configuration (<span class="font-mono">minia-client.cfg</span>)</li>
+              <li>Automatic one-time Mojang 26.3 resource preparation &amp; Java 25 management</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Start for Friends -->
+    <section class="section" id="quickstart">
+      <div class="container">
+        <div class="section-header">
+          <h2>Quick Start for Players</h2>
+          <p>Send this page, the Windows EXE, or Android APK directly to your friends — setup takes under 60 seconds.</p>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="step-num">1</div>
+            <h3 style="font-size: 16px; margin-bottom: 6px">Download &amp; Open</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Download <strong>MINIA-Launcher-Portable-1.0.0.exe</strong> on PC or <strong>MINIA-Launcher-Mobile-1.0.0.apk</strong> on Android.
+            </p>
+          </div>
+          <div class="card">
+            <div class="step-num">2</div>
+            <h3 style="font-size: 16px; margin-bottom: 6px">Pick Account &amp; Engine</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Set your username in <strong>Local Account</strong> and choose <strong>Java Edition</strong> or <strong>MINIA Native</strong> on Home.
+            </p>
+          </div>
+          <div class="card">
+            <div class="step-num">3</div>
+            <h3 style="font-size: 16px; margin-bottom: 6px">Play or Join MineMC</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Click <strong>Launch Game</strong> or hit <strong>Join MineMC Now</strong> (<span class="font-mono">play.minemc.sbs</span>) right from Home.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      MINIA Launcher v1.0.0 • Partner Server: <span class="font-mono" style="color: var(--accent-bright)">play.minemc.sbs</span> • Built for Minecraft Java &amp; MINIA Native
+    </footer>
+
+    <div id="toast" class="toast"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

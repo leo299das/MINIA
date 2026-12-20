@@ -1,0 +1,81 @@
+{
+  "name": "minia-launcher",
+  "version": "1.0.0",
+  "description": "MINIA Launcher - High-FPS Minecraft Java & Rust Edition Launcher",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && node scripts/run-electron.js --dev\"",
+    "build": "vite build",
+    "start": "vite build && node scripts/run-electron.js",
+    "dist:win": "vite build && electron-builder --win",
+    "test": "node tests/core.test.js"
+  },
+  "keywords": [
+    "minecraft",
+    "launcher",
+    "fps",
+    "fabric",
+    "modrinth",
+    "rust"
+  ],
+  "author": "MINIA Launcher",
+  "license": "MIT",
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "lucide-react": "^1.40.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.0.1",
+    "concurrently": "^9.2.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.8.1",
+    "vite": "^8.0.8",
+    "wait-on": "^9.0.4"
+  },
+  "build": {
+    "appId": "com.minialauncher.app",
+    "productName": "MINIA Launcher",
+    "compression": "normal",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "signExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "MINIA-Launcher-Portable-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "MINIA-Launcher-Setup-${version}.exe"
+    }
+  }
+}
