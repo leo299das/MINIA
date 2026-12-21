@@ -17,7 +17,8 @@ import {
   Loader2,
   Terminal,
   Package,
-  Palette
+  Palette,
+  ExternalLink
 } from 'lucide-react';
 import Character3D from '../components/Character3D';
 
@@ -567,17 +568,87 @@ export default function HomePage({
           </div>
         </div>
 
+        {/* Official Hosting Partner Card — Avelix Cloud */}
+        <div
+          className="glass-card"
+          style={{
+            overflow: 'hidden',
+            borderColor: 'rgba(148, 163, 184, 0.35)',
+            display: 'flex',
+            flexDirection: 'column'
+          }}
+        >
+          <div
+            style={{
+              padding: '12px 14px',
+              background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.96) 0%, rgba(15, 23, 42, 0.96) 60%, rgba(88, 101, 242, 0.25) 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <img
+                src="./avelix-logo.webp"
+                alt="Avelix Cloud"
+                width={38}
+                height={38}
+                style={{
+                  borderRadius: 10,
+                  background: '#05080f',
+                  border: '1px solid rgba(255,255,255,0.22)',
+                  objectFit: 'contain',
+                  padding: 3
+                }}
+              />
+              <div>
+                <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: '0.1em', color: '#a5b4fc' }}>
+                  PAID MINECRAFT HOSTING
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 900, color: '#fff' }}>Avelix Cloud</div>
+              </div>
+            </div>
+            <span className="badge" style={{ fontSize: 10, borderColor: 'rgba(88, 101, 242, 0.45)', color: '#c7d2fe' }}>
+              Partner
+            </span>
+          </div>
+
+          <div style={{ padding: '11px 14px', display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.4 }}>
+              High-TPS paid Minecraft server hosting. Order plans &amp; support directly on Discord.
+            </div>
+            <button
+              type="button"
+              onClick={() => window.maniaAPI.openExternalUrl('https://discord.gg/dyWkmE8rgM')}
+              className="btn-secondary"
+              style={{
+                width: '100%',
+                justifyContent: 'center',
+                padding: '9px 12px',
+                fontSize: 12.5,
+                borderColor: 'rgba(88, 101, 242, 0.55)',
+                background: 'rgba(88, 101, 242, 0.16)',
+                color: '#e0e7ff'
+              }}
+            >
+              <ExternalLink size={13} /> Order on Discord
+            </button>
+          </div>
+        </div>
+
         {/* MINIA Market Card */}
         <div
           className="glass-card glass-card-interactive"
           onClick={() => onNavigate('market')}
           style={{
-            padding: 16,
+            padding: 14,
             cursor: 'pointer',
             borderColor: 'rgba(251, 191, 36, 0.35)',
             display: 'flex',
             flexDirection: 'column',
-            gap: 10
+            gap: 8,
+            marginTop: 'auto'
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -588,48 +659,12 @@ export default function HomePage({
               <Coins size={11} /> {coins}
             </span>
           </div>
-          <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.45 }}>
-            Unlock exclusive animated Cloaks, Aether Wings, Champion Crowns &amp; BloodPvP 16x Packs.
+          <div style={{ fontSize: 11.5, color: '#cbd5e1', lineHeight: 1.4 }}>
+            Exclusive Cloaks, Aether Wings, Crowns &amp; BloodPvP 16x Packs.
           </div>
           <div style={{ fontSize: 11.5, fontWeight: 700, color: '#fbbf24', display: 'flex', alignItems: 'center', gap: 4 }}>
             Explore Storefront <ChevronRight size={13} />
           </div>
-        </div>
-
-        {/* Quick FPS Boost Lab Card */}
-        <div
-          className="glass-card glass-card-interactive"
-          onClick={() => onNavigate('fps')}
-          style={{
-            padding: 15,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginTop: 'auto'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 10,
-                background: 'color-mix(in srgb, var(--accent) 20%, transparent)',
-                border: '1px solid var(--border-glow)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <Zap size={16} style={{ color: 'var(--accent-bright)' }} />
-            </div>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: 13.5, color: '#fff' }}>FPS Boost &amp; HUD</div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Sodium, ZGC &amp; Keystrokes</div>
-            </div>
-          </div>
-          <ChevronRight size={15} style={{ color: 'var(--accent-bright)' }} />
         </div>
       </div>
     </div>

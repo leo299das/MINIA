@@ -10,7 +10,8 @@ import {
   Play,
   Archive,
   FolderOpen,
-  AlertTriangle
+  AlertTriangle,
+  ExternalLink
 } from 'lucide-react';
 
 function ScreenshotCard({ item, onOpen }) {
@@ -159,6 +160,56 @@ export default function ExtrasPage({
       {/* SERVERS TAB */}
       {tab === 'servers' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div
+            className="glass-card"
+            style={{
+              padding: '14px 18px',
+              borderColor: 'rgba(88, 101, 242, 0.42)',
+              background: 'linear-gradient(125deg, rgba(15, 23, 42, 0.9), rgba(88, 101, 242, 0.14))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 14,
+              flexWrap: 'wrap'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <img
+                src="./avelix-logo.webp"
+                alt="Avelix Cloud"
+                width={42}
+                height={42}
+                style={{
+                  borderRadius: 10,
+                  background: '#05080f',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  objectFit: 'contain',
+                  padding: 3
+                }}
+              />
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontWeight: 800, fontSize: 15, color: '#fff' }}>Avelix Cloud</span>
+                  <span className="badge" style={{ fontSize: 10, borderColor: 'rgba(88, 101, 242, 0.45)', color: '#c7d2fe' }}>
+                    PAID HOSTING PARTNER
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 2 }}>
+                  Need your own 24/7 Minecraft server? Order reliable paid hosting directly on the Avelix Cloud Discord server.
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => window.maniaAPI.openExternalUrl('https://discord.gg/dyWkmE8rgM')}
+              className="btn-accent"
+              style={{ borderColor: 'rgba(88, 101, 242, 0.6)', background: 'rgba(88, 101, 242, 0.22)', color: '#e0e7ff' }}
+            >
+              <ExternalLink size={14} /> Join Avelix Cloud Discord
+            </button>
+          </div>
+
           <form onSubmit={handleAddServer} className="glass-card" style={{ padding: 14, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <input
               className="input-dark"
