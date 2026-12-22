@@ -25,7 +25,8 @@ const FASTCLIENT_BUNDLE_MODS = [
   { slug: 'zoomify', name: 'Zoomify', role: 'Smooth keybind zoom (C)' },
   { slug: 'appleskin', name: 'AppleSkin', role: 'Saturation & hunger HUD' },
   { slug: 'xaeros-minimap', name: "Xaero's Minimap", role: 'Corner minimap & waypoints' },
-  { slug: 'continuity', name: 'Continuity', role: 'Connected glass & block textures' }
+  { slug: 'continuity', name: 'Continuity', role: 'Connected glass & block textures' },
+  { slug: 'customskinloader', name: 'CustomSkinLoader (MINIA Sync)', role: 'Multiplayer MINIA Skins & Capes across all servers' }
 ];
 
 const MODRINTH_API = 'https://api.modrinth.com/v2';

@@ -19,8 +19,11 @@ contextBridge.exposeInMainWorld('maniaAPI', {
   deleteAccount: (id) => ipcRenderer.invoke('accounts:delete', id),
   setActiveAccount: (id) => ipcRenderer.invoke('accounts:setActive', id),
   signInMicrosoft: () => ipcRenderer.invoke('accounts:signInMicrosoft'),
+  signInMicrosoftDevice: () => ipcRenderer.invoke('accounts:signInMicrosoftDevice'),
+  cancelMicrosoftDevice: () => ipcRenderer.invoke('accounts:cancelMicrosoftDevice'),
   refreshMicrosoftAccount: (id) => ipcRenderer.invoke('accounts:refreshMicrosoft', id),
   pickSkinFile: () => ipcRenderer.invoke('dialog:pickSkinFile'),
+  fetchPlayerSkinByName: (username) => ipcRenderer.invoke('skin:fetchByName', username),
   pickBackgroundImage: () => ipcRenderer.invoke('dialog:pickBackgroundImage'),
   readFileDataUrl: (filePath) => ipcRenderer.invoke('fs:readFileDataUrl', filePath),
 
@@ -87,13 +90,27 @@ contextBridge.exposeInMainWorld('maniaAPI', {
   getMarketCatalog: () => ipcRenderer.invoke('market:catalog'),
   purchaseMarketCoins: (itemId) => ipcRenderer.invoke('market:purchaseCoins', itemId),
   redeemMarketCode: (code) => ipcRenderer.invoke('market:redeemCode', code),
+  claimOwnerGifts: (username) => ipcRenderer.invoke('market:claimGifts', username),
+  fetchAnnouncements: () => ipcRenderer.invoke('announcements:fetch'),
   openExternalUrl: (url) => ipcRenderer.invoke('shell:openExternal', url),
 
-  // Discord Rich Presence
+  // Discord Rich Presence & Auto-Updater
   getDiscordStatus: () => ipcRenderer.invoke('discord:getStatus'),
   reconnectDiscord: () => ipcRenderer.invoke('discord:reconnect'),
+  checkLauncherUpdate: () => ipcRenderer.invoke('updater:check'),
+  installLauncherUpdate: () => ipcRenderer.invoke('updater:install'),
 
   // Event Subscriptions
+  onUpdaterStatus: (cb) => {
+    const handler = (_, data) => cb(data);
+    ipcRenderer.on('updater:status', handler);
+    return () => ipcRenderer.removeListener('updater:status', handler);
+  },
+  onMsaDeviceCode: (cb) => {
+    const handler = (_, data) => cb(data);
+    ipcRenderer.on('msa:deviceCode', handler);
+    return () => ipcRenderer.removeListener('msa:deviceCode', handler);
+  },
   onLaunchProgress: (cb) => {
     const handler = (_, data) => cb(data);
     ipcRenderer.on('mc:progress', handler);

@@ -195,18 +195,18 @@ export default function ExtrasPage({
                   </span>
                 </div>
                 <div style={{ fontSize: 12, color: '#cbd5e1', marginTop: 2 }}>
-                  Need your own 24/7 Minecraft server? Order reliable paid hosting directly on the Avelix Cloud Discord server.
+                  Need your own 24/7 Minecraft server? Order reliable paid hosting at Avelix Cloud.
                 </div>
               </div>
             </div>
 
             <button
               type="button"
-              onClick={() => window.maniaAPI.openExternalUrl('https://discord.gg/dyWkmE8rgM')}
+              onClick={() => window.maniaAPI.openExternalUrl('https://www.avelixcloud.com/')}
               className="btn-accent"
               style={{ borderColor: 'rgba(88, 101, 242, 0.6)', background: 'rgba(88, 101, 242, 0.22)', color: '#e0e7ff' }}
             >
-              <ExternalLink size={14} /> Join Avelix Cloud Discord
+              <ExternalLink size={14} /> Visit avelixcloud.com
             </button>
           </div>
 

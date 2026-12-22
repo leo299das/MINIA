@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Shirt,
+  UserSquare2,
   ImagePlus,
   Sparkles,
   Check,
@@ -8,25 +8,20 @@ import {
   RotateCcw,
   ShoppingBag,
   ShieldCheck,
-  Sun
+  Sun,
+  Search,
+  Loader2,
+  Trash2
 } from 'lucide-react';
 import Character3D from '../components/Character3D';
 
-const SKIN_PRESETS = [
-  { id: 'steve', label: 'Steve Classic' },
-  { id: 'alex', label: 'Alex Slim' },
-  { id: 'creeper', label: 'Emerald Creeper' },
-  { id: 'enderman', label: 'Void Enderman' },
-  { id: 'knight', label: 'Iron Knight' }
-];
-
 const CLOAKS = [
-  { id: 'none', name: 'No Cloak', color: '#64748b' },
-  { id: 'emerald-cape', name: 'MINIA Emerald Cloak', color: '#10b981' },
-  { id: 'minemc-cape', name: 'MineMC Partner Cape', color: '#38bdf8' },
-  { id: 'void-cloak', name: 'Ender Void Rift', color: '#a855f7' },
-  { id: 'crimson-cape', name: 'Nether Flame Cloak', color: '#ef4444' },
-  { id: 'aether-wings', name: 'Aether Wings Cloak', color: '#2dd4bf' }
+  { id: 'none', name: 'No Cloak', color: '#64748b', image: '' },
+  { id: 'emerald-cape', name: 'MINIA Emerald Cloak', color: '#10b981', image: './market/emerald-cloak.jpg' },
+  { id: 'minemc-cape', name: 'MineMC Partner Cape', color: '#38bdf8', image: './market/minemc-partner.jpg' },
+  { id: 'void-cloak', name: 'Ender Void Rift', color: '#a855f7', image: './market/void-rift.jpg' },
+  { id: 'crimson-cape', name: 'Nether Flame Cloak', color: '#ef4444', image: './market/crimson-flame.jpg' },
+  { id: 'aether-wings', name: 'Aether Wings Cloak', color: '#2dd4bf', image: './market/aether-wings.jpg' }
 ];
 
 const HATS = [
@@ -53,6 +48,16 @@ export default function WardrobePage({
   const unlocked = state.market?.unlockedItems || ['emerald-cape'];
   const [animateChar, setAnimateChar] = useState(true);
   const [pvpPacks, setPvpPacks] = useState(null);
+  const [searchTag, setSearchTag] = useState('');
+  const [searchingSkin, setSearchingSkin] = useState(false);
+  const [recentTags, setRecentTags] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('minia_recent_skins') || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
 
   const isMsa = activeAccount?.type === 'microsoft';
 
@@ -64,14 +69,34 @@ export default function WardrobePage({
     notify(`Applied custom PNG skin to ${activeAccount.username}!`, 'success');
   };
 
-  const handlePresetSkin = async (preset) => {
+  const handleSearchNametag = async (eOrName) => {
+    if (eOrName?.preventDefault) eOrName.preventDefault();
+    const target = typeof eOrName === 'string' ? eOrName : searchTag.trim();
+    if (!target || !activeAccount) return;
+    setSearchingSkin(true);
+    try {
+      const res = await window.maniaAPI.fetchPlayerSkinByName(target);
+      if (res?.state) onRefreshState(res.state);
+      const nextTags = [res.username, ...recentTags.filter((t) => t.toLowerCase() !== res.username.toLowerCase())].slice(0, 8);
+      setRecentTags(nextTags);
+      localStorage.setItem('minia_recent_skins', JSON.stringify(nextTags));
+      setSearchTag('');
+      notify(`Loaded official "${res.username}" skin & synced in-game!`, 'success');
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSearchingSkin(false);
+    }
+  };
+
+  const handleBaseModel = async (preset) => {
     if (!activeAccount) return;
     const next = await window.maniaAPI.updateAccount(activeAccount.id, {
       skinPreset: preset,
       customSkinPath: ''
     });
     onRefreshState(next);
-    notify(`Switched skin to ${preset}!`, 'info');
+    notify(`Reset skin to ${preset === 'alex' ? 'Alex Slim' : 'Steve Classic'}.`, 'info');
   };
 
   const activeProfile =
@@ -89,7 +114,7 @@ export default function WardrobePage({
       return;
     }
     onUpdateClientFeatures({ cosmeticBack: id });
-    notify('Equipped cloak on your 3D character!', 'success');
+    notify('Equipped cloak & synced to MINIA Network!', 'success');
   };
 
   const equipHat = (id) => {
@@ -107,7 +132,7 @@ export default function WardrobePage({
         <div>
           <h2 className="page-title">3D Skin Wardrobe &amp; Cosmetics</h2>
           <p className="page-subtitle">
-            Drag to rotate your Minecraft character 360°, customize PNG skins, and equip cloaks &amp; crowns.
+            Search any Minecraft nametag skin or upload a PNG — skins &amp; capes sync live in-game across MINIA players.
           </p>
         </div>
 
@@ -185,59 +210,94 @@ export default function WardrobePage({
           </div>
         </div>
 
-        {/* Right: Skin + Cloak + Crown Controls */}
+        {/* Right: Nametag Search + Cloak + Crown Controls */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {/* Skin Manager */}
+          {/* Skin Manager with Nametag Search */}
           <div className="glass-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15 }}>
-                <Shirt size={16} style={{ color: 'var(--accent-bright)' }} /> Character Skin
+                <UserSquare2 size={17} style={{ color: 'var(--accent-bright)' }} /> Character Skin Lookup
               </div>
-              <button type="button" className="btn-accent" style={{ padding: '7px 12px', fontSize: 12 }} onClick={handlePickSkin}>
-                <ImagePlus size={14} /> Upload Custom .PNG Skin
+              <button type="button" className="btn-secondary" style={{ padding: '7px 12px', fontSize: 12 }} onClick={handlePickSkin}>
+                <ImagePlus size={14} /> Upload .PNG File
               </button>
             </div>
 
-            {isMsa && !activeAccount?.customSkinPath && (
-              <div style={{ fontSize: 12, color: '#7dd3fc' }}>
-                Currently displaying your live official Mojang skin ({activeAccount.username}). You can still test local presets or upload a custom PNG preview.
+            {/* Nametag Search Bar */}
+            <form onSubmit={handleSearchNametag} style={{ display: 'flex', gap: 8 }}>
+              <div style={{ position: 'relative', flex: 1 }}>
+                <Search
+                  size={14}
+                  style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+                />
+                <input
+                  className="input-dark"
+                  style={{ paddingLeft: 34 }}
+                  placeholder="Search any Minecraft nametag (e.g. Technoblade, Dream, Notch)..."
+                  value={searchTag}
+                  onChange={(e) => setSearchTag(e.target.value)}
+                  maxLength={16}
+                />
+              </div>
+              <button type="submit" className="btn-accent" disabled={searchingSkin}>
+                {searchingSkin ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
+                {searchingSkin ? 'Searching...' : 'Get Skin'}
+              </button>
+            </form>
+
+            {recentTags.length > 0 && (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Recent:</span>
+                {recentTags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    className="btn-secondary"
+                    style={{ padding: '4px 10px', fontSize: 11.5 }}
+                    onClick={() => handleSearchNametag(tag)}
+                  >
+                    {tag}
+                  </button>
+                ))}
               </div>
             )}
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {SKIN_PRESETS.map((p) => {
-                const active = !activeAccount?.customSkinPath && activeAccount?.skinPreset === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={active ? 'btn-accent' : 'btn-secondary'}
-                    style={{ padding: '7px 12px', fontSize: 12.5 }}
-                    onClick={() => handlePresetSkin(p.id)}
-                  >
-                    {p.label}
-                  </button>
-                );
-              })}
+              <button
+                type="button"
+                className={!activeAccount?.customSkinPath && (activeAccount?.skinPreset || 'steve') === 'steve' ? 'btn-accent' : 'btn-secondary'}
+                style={{ padding: '6px 12px', fontSize: 12 }}
+                onClick={() => handleBaseModel('steve')}
+              >
+                Steve (Classic Arms)
+              </button>
+              <button
+                type="button"
+                className={!activeAccount?.customSkinPath && activeAccount?.skinPreset === 'alex' ? 'btn-accent' : 'btn-secondary'}
+                style={{ padding: '6px 12px', fontSize: 12 }}
+                onClick={() => handleBaseModel('alex')}
+              >
+                Alex (Slim Arms)
+              </button>
               {activeAccount?.customSkinPath && (
                 <button
                   type="button"
                   className="btn-secondary"
-                  style={{ padding: '7px 12px', fontSize: 12.5 }}
-                  onClick={() => handlePresetSkin(activeAccount?.skinPreset || 'steve')}
+                  style={{ padding: '6px 12px', fontSize: 12, color: '#fca5a5' }}
+                  onClick={() => handleBaseModel('steve')}
                 >
-                  Clear Custom PNG
+                  <Trash2 size={12} /> Clear Skin
                 </button>
               )}
             </div>
           </div>
 
-          {/* Cloaks & Capes */}
+          {/* Cloaks & Capes with Real Artwork Thumbnails */}
           <div className="glass-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ fontWeight: 800, fontSize: 15, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Sparkles size={16} style={{ color: 'var(--accent-bright)' }} /> Cloaks &amp; Wings
+              <Sparkles size={16} style={{ color: 'var(--accent-bright)' }} /> In-Game Cloaks &amp; Capes
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: 9 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))', gap: 9 }}>
               {CLOAKS.map((c) => {
                 const owned = c.id === 'none' || unlocked.includes(c.id);
                 const equipped = (cf.cosmeticBack || 'emerald-cape') === c.id;
@@ -249,22 +309,33 @@ export default function WardrobePage({
                     className="btn-secondary"
                     style={{
                       justifyContent: 'space-between',
-                      padding: '10px 12px',
+                      padding: '8px 10px',
                       borderColor: equipped ? c.color : undefined,
                       background: equipped ? `${c.color}22` : undefined,
                       opacity: owned ? 1 : 0.72
                     }}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden' }}>
-                      <span
-                        style={{
-                          width: 11,
-                          height: 11,
-                          borderRadius: 3,
-                          background: c.color,
-                          flexShrink: 0
-                        }}
-                      />
+                      {c.image ? (
+                        <img
+                          src={c.image}
+                          alt=""
+                          width={24}
+                          height={24}
+                          style={{ borderRadius: 6, objectFit: 'cover', border: `1px solid ${c.color}88`, flexShrink: 0 }}
+                        />
+                      ) : (
+                        <span
+                          style={{
+                            width: 24,
+                            height: 24,
+                            borderRadius: 6,
+                            background: 'rgba(100,116,139,0.2)',
+                            border: '1px solid rgba(100,116,139,0.5)',
+                            flexShrink: 0
+                          }}
+                        />
+                      )}
                       <span style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {c.name}
                       </span>
@@ -280,7 +351,7 @@ export default function WardrobePage({
             </div>
           </div>
 
-          {/* Crowns + Aura + Active PvP Pack quick badge */}
+          {/* Crowns + Aura */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <div className="glass-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ fontWeight: 700, fontSize: 13.5 }}>Headpiece &amp; Crown</div>

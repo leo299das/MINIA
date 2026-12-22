@@ -26,5 +26,6 @@ minia-mobile/android/capacitor-cordova-android-plugins/
 .DS_Store
 Thumbs.db
 
-# Private Owner Admin Backend & Secrets (NEVER commit to public repo!)
+# Private Owner Admin Backend & Runtime Data (NEVER commit to public repo!)
 admin-panel/
+server/data/

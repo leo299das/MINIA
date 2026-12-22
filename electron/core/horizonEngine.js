@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { spawn, execFile, execFileSync } = require('child_process');
 const AdmZip = require('adm-zip');
 const { fastDownloadFile, runFastPool } = require('./fastDownloader');
@@ -44,6 +45,76 @@ function getPeRdataBounds(buf) {
   return null;
 }
 
+function pngCrc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    c ^= buf[i];
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function makePngChunk(type, data) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const t = Buffer.from(type, 'ascii');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(pngCrc32(Buffer.concat([t, data])), 0);
+  return Buffer.concat([len, t, data, crc]);
+}
+
+function buildExactSizeMinia64Png(targetBytes) {
+  if (!Number.isInteger(targetBytes) || targetBytes < 280) return null;
+  // 64x64 indexed PNG with 4 palette colors: 0=transparent, 1=#090f18 bg, 2=#10b981 emerald, 3=#38bdf8 cyan
+  const raw = Buffer.alloc(64 * 65);
+  for (let y = 0; y < 64; y++) {
+    const row = y * 65;
+    raw[row] = 0;
+    for (let x = 0; x < 64; x++) {
+      const dx = Math.max(0, Math.abs(x - 31.5) - 21);
+      const dy = Math.max(0, Math.abs(y - 31.5) - 21);
+      const inSquircle = dx * dx + dy * dy <= 90;
+      let idx = inSquircle ? 1 : 0;
+      if (inSquircle) {
+        const ax = Math.floor(x / 2) - 8;
+        const ay = Math.floor(y / 2) - 8;
+        if (ax >= 1 && ax <= 14 && ay >= 2 && ay <= 13) {
+          const leftPillar = ax <= 3;
+          const rightPillar = ax >= 12;
+          const leftDiag = ay >= 2 && ay <= 9 && Math.abs((ax - 3) - (ay - 2)) <= 1 && ax <= 8;
+          const rightDiag = ay >= 2 && ay <= 9 && Math.abs((12 - ax) - (ay - 2)) <= 1 && ax >= 7;
+          if (leftPillar || leftDiag) idx = 3;
+          else if (rightPillar || rightDiag) idx = 2;
+        }
+      }
+      raw[row + 1 + x] = idx;
+    }
+  }
+
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(64, 0);
+  ihdr.writeUInt32BE(64, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 3;
+
+  const plte = Buffer.from([
+    0, 0, 0,
+    9, 15, 24,
+    16, 185, 129,
+    56, 189, 248
+  ]);
+  const trns = Buffer.from([0, 255, 255, 255]);
+  const idat = zlib.deflateSync(raw, { level: 9 });
+  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const iend = makePngChunk('IEND', Buffer.alloc(0));
+  const head = Buffer.concat([sig, makePngChunk('IHDR', ihdr), makePngChunk('PLTE', plte), makePngChunk('tRNS', trns), makePngChunk('IDAT', idat)]);
+  const diff = targetBytes - head.length - iend.length;
+  if (diff < 12) return null;
+  const textPayload = Buffer.from('m\0' + ' '.repeat(diff - 14), 'ascii');
+  const out = Buffer.concat([head, makePngChunk('tEXt', textPayload), iend]);
+  return out.length === targetBytes ? out : null;
+}
+
 /**
  * Rebrands user-visible display strings inside the `.rdata` PE section using
  * exact equal-byte-length replacements so Rust `&'static str` slice offsets and
@@ -63,6 +134,31 @@ function rebrandRustExecutable(srcExePath, dstExePath) {
   }
 
   const buf = Buffer.from(raw);
+  let pngPatched = 0;
+
+  // Replace the embedded 64x64 Horizon squircle PNG (right next to playhorizon.dev/download) with MINIA logo PNG of identical byte length
+  try {
+    const marker = Buffer.from('https://playhorizon.dev/download', 'ascii');
+    const markerPos = buf.indexOf(marker, bounds.start);
+    if (markerPos > bounds.start + 64 && markerPos < bounds.end) {
+      const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      const pngPos = buf.lastIndexOf(pngSig, markerPos);
+      if (pngPos >= bounds.start && markerPos - pngPos <= 2048) {
+        const iendPos = buf.indexOf(Buffer.from('IEND', 'ascii'), pngPos);
+        if (iendPos !== -1 && iendPos + 8 <= markerPos) {
+          const exactLen = iendPos + 8 - pngPos;
+          const miniaLogo = buildExactSizeMinia64Png(exactLen);
+          if (miniaLogo && miniaLogo.length === exactLen) {
+            miniaLogo.copy(buf, pngPos);
+            pngPatched = 1;
+          }
+        }
+      }
+    }
+  } catch {
+    // non-fatal
+  }
+
   const rules = [
     ['Rust based minecraft client', 'MINIA Rust Edition (Vulkan)'],
     ['Geist SemiBoldHorizonGeist Mono', 'Geist SemiBold MINIA Geist Mono'],
@@ -76,6 +172,8 @@ function rebrandRustExecutable(srcExePath, dstExePath) {
     ['Horizon graphics', 'MINIA   graphics'],
     ['Horizon Settings', 'MINIA   Settings'],
     ['Horizon Launcher', 'MINIA   Launcher'],
+    ['Horizon launcher', 'MINIA   launcher'],
+    ['Horizon client', 'MINIA   client'],
     ['Horizon Extras', 'MINIA   Extras'],
     ['Horizon terrain', 'MINIA   terrain'],
     ['Horizon passes', 'MINIA   passes'],
@@ -86,10 +184,24 @@ function rebrandRustExecutable(srcExePath, dstExePath) {
     ['\x08Horizon ', '\x08MINIA - '],
     ['\x07Horizon', '\x07 MINIA '],
     ['Horizon: ', 'MINIA  : '],
+    ['"Horizon"', '" MINIA "'],
+    ["Horizon's", "MINIA's  "],
+    ['Horizon\u2019s', 'MINIA\u2019s  '],
+    ['in Horizon', 'in MINIA  '],
+    ['as Horizon', 'as MINIA  '],
+    ['for Horizon', 'for MINIA  '],
+    ['with Horizon', 'with MINIA  '],
+    ['from Horizon', 'from MINIA  '],
+    ['running Horizon', 'running MINIA  '],
+    ['playhorizon.dev', 'www.minemc.sbs '],
+    ['github.com/horizon-rust', 'github.com/leo299das   '],
+    ['Horizon,', 'MINIA  ,'],
+    ['Horizon.', 'MINIA  .'],
+    ['Horizon ', 'MINIA   '],
     ['Horizon\0', ' MINIA \0']
   ];
 
-  let replacements = 0;
+  let replacements = pngPatched;
   for (const [from, to] of rules) {
     const fromBuf = Buffer.from(from, 'utf8');
     const toBuf = Buffer.from(to, 'utf8');
@@ -243,7 +355,7 @@ async function getHorizonReleaseInfo() {
   };
 }
 
-const REBRAND_VERSION = '6';
+const REBRAND_VERSION = '8';
 
 function ensureRebrandedBinary(horizonDir) {
   const found = findHorizonExecutables(horizonDir);
@@ -706,6 +818,19 @@ while ($true) {
   }
 }
 
+function buildRustSessionPayload(account) {
+  if (!account || account.type !== 'microsoft' || !account.accessToken || !account.uuid) {
+    return null;
+  }
+  return {
+    name: account.username,
+    uuid: String(account.uuid).replace(/-/g, ''),
+    access_token: account.accessToken,
+    user_type: 'msa',
+    xuid: String(account.xuid || '0')
+  };
+}
+
 async function launchHorizonRust({
   horizonDir,
   profile,
@@ -759,6 +884,15 @@ async function launchHorizonRust({
     '--home',
     path.join(instanceDir, 'minia-home')
   ];
+  const sessionPayload = buildRustSessionPayload(account);
+  let sessionFilePath = null;
+  if (sessionPayload) {
+    sessionFilePath = path.join(instanceDir, '.minia-msa-session.json');
+    fs.writeFileSync(sessionFilePath, JSON.stringify(sessionPayload), 'utf8');
+    args.push('--session-file', sessionFilePath);
+    onLog?.(`[MINIA Auth] Passing verified Microsoft session for ${account.username} to MINIA Rust`);
+  }
+
   if (profile.fullscreen) {
     args.push('--fullscreen');
   }
@@ -793,6 +927,9 @@ async function launchHorizonRust({
   });
   child.on('exit', (code, signal) => {
     try { brandHelper?.kill(); } catch {}
+    if (sessionFilePath) {
+      try { if (fs.existsSync(sessionFilePath)) fs.unlinkSync(sessionFilePath); } catch {}
+    }
     onExit?.({
       code,
       signal,
@@ -813,5 +950,6 @@ module.exports = {
   checkPreparedResources,
   ensureHorizonResourcesPrepared,
   syncHorizonConfig,
+  buildRustSessionPayload,
   launchHorizonRust
 };

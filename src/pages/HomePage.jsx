@@ -18,7 +18,8 @@ import {
   Terminal,
   Package,
   Palette,
-  ExternalLink
+  ExternalLink,
+  Megaphone
 } from 'lucide-react';
 import Character3D from '../components/Character3D';
 
@@ -53,6 +54,13 @@ export default function HomePage({
   const [pvpPackStatus, setPvpPackStatus] = useState(null);
   const [installingPvp, setInstallingPvp] = useState(false);
   const [walkPose, setWalkPose] = useState(false);
+  const [announcements, setAnnouncements] = useState([]);
+
+  useEffect(() => {
+    window.maniaAPI.fetchAnnouncements?.().then((list) => {
+      if (Array.isArray(list)) setAnnouncements(list);
+    }).catch(() => {});
+  }, []);
 
   const partnerServer =
     (state.servers || []).find((s) => s.address === 'play.minemc.sbs') || {
@@ -224,6 +232,31 @@ export default function HomePage({
 
       {/* COLUMN 2: Center Launch Deck + Profiles + MINIA PvP Pack */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 13, minWidth: 0 }}>
+        {announcements.length > 0 && (
+          <div
+            className="glass-card"
+            style={{
+              padding: '10px 14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              borderColor: 'rgba(16, 185, 129, 0.35)',
+              background: 'linear-gradient(90deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.72))'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+              <Megaphone size={15} style={{ color: 'var(--accent-bright)', flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <span className="badge badge-accent" style={{ fontSize: 10, marginRight: 7 }}>
+                  {announcements[0].badge || 'NOTICE'}
+                </span>
+                <strong style={{ fontSize: 12.5, color: '#fff' }}>{announcements[0].title}:</strong>{' '}
+                <span style={{ fontSize: 12, color: '#cbd5e1' }}>{announcements[0].message}</span>
+              </div>
+            </div>
+          </div>
+        )}
         {/* Main Hero Launch Card */}
         <div
           className="gaming-hero"
@@ -606,11 +639,11 @@ export default function HomePage({
 
           <div style={{ padding: '11px 14px', display: 'flex', flexDirection: 'column', gap: 9 }}>
             <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.4 }}>
-              High-TPS paid Minecraft server hosting. Order plans &amp; support directly on Discord.
+              High-TPS paid Minecraft server hosting. Order plans &amp; deploy servers on Avelix Cloud.
             </div>
             <button
               type="button"
-              onClick={() => window.maniaAPI.openExternalUrl('https://discord.gg/dyWkmE8rgM')}
+              onClick={() => window.maniaAPI.openExternalUrl('https://www.avelixcloud.com/')}
               className="btn-secondary"
               style={{
                 width: '100%',
@@ -622,7 +655,7 @@ export default function HomePage({
                 color: '#e0e7ff'
               }}
             >
-              <ExternalLink size={13} /> Order on Discord
+              <ExternalLink size={13} /> Visit avelixcloud.com
             </button>
           </div>
         </div>

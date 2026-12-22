@@ -67,6 +67,8 @@ export default function SettingsPage({ state, customBgDataUrl, onUpdateSettings,
   const [detectingJava, setDetectingJava] = useState(false);
   const [installingMajor, setInstallingMajor] = useState(null);
   const [javaProgress, setJavaProgress] = useState(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState(null);
 
   const bgType = s.backgroundType || 'preset';
   const bgPreset = s.backgroundPreset || 'voxel-aurora';
@@ -588,6 +590,78 @@ export default function SettingsPage({ state, customBgDataUrl, onUpdateSettings,
               <FolderOpen size={14} /> Open Folder
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* Creator & Platform Credit */}
+      <div
+        className="glass-card"
+        style={{
+          padding: '16px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+          borderColor: 'rgba(251, 191, 36, 0.35)'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <img
+            src="./minex-avatar.webp"
+            alt="MINE X aka DARAKSHAAN"
+            width={44}
+            height={44}
+            style={{ borderRadius: 12, objectFit: 'cover', border: '2px solid rgba(251, 191, 36, 0.65)' }}
+          />
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 14.5, color: '#fff' }}>
+              Made by MINE X <span style={{ color: '#fde68a' }}>aka DARAKSHAAN</span>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              MINIA Launcher v1.0.0 • Official Partner Server: play.minemc.sbs
+            </div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn-secondary"
+            style={{ padding: '7px 12px', fontSize: 12 }}
+            disabled={checkingUpdate}
+            onClick={async () => {
+              setCheckingUpdate(true);
+              try {
+                const res = await window.maniaAPI.checkLauncherUpdate();
+                setUpdateResult(res);
+                notify(
+                  res.updateAvailable
+                    ? `MINIA Launcher v${res.latestVersion} is ready to install!`
+                    : `MINIA Launcher v${res.currentVersion} is up to date!`,
+                  res.updateAvailable ? 'success' : 'info'
+                );
+              } catch (err) {
+                notify(err.message, 'error');
+              } finally {
+                setCheckingUpdate(false);
+              }
+            }}
+          >
+            {checkingUpdate ? 'Checking...' : 'Check for Updates'}
+          </button>
+          {updateResult?.updateAvailable && (
+            <button
+              type="button"
+              className="btn-accent"
+              style={{ padding: '7px 12px', fontSize: 12 }}
+              onClick={() => window.maniaAPI.installLauncherUpdate().catch((e) => notify(e.message, 'error'))}
+            >
+              Update to v{updateResult.latestVersion}
+            </button>
+          )}
+          <span className="badge" style={{ borderColor: 'rgba(56, 189, 248, 0.5)', color: '#7dd3fc' }}>
+            Windows 10 / 11 Only
+          </span>
         </div>
       </div>
     </div>

@@ -1,32 +1,32 @@
 import React from 'react';
 import {
-  Home,
-  Layers,
-  Package,
-  Shirt,
-  ShoppingBag,
-  Sparkles,
-  Zap,
-  Globe,
-  UserCheck,
-  Palette,
+  Flame,
+  Compass,
+  Blocks,
+  UserSquare2,
+  Store,
+  Gauge,
+  SlidersHorizontal,
+  Server,
+  Shield,
+  Paintbrush2,
   Play
 } from 'lucide-react';
 
 const RAIL_TOP = [
-  { id: 'home', label: 'Home Arena', icon: Home },
-  { id: 'versions', label: 'Profiles & Versions', icon: Layers },
-  { id: 'mods', label: 'Mods, Packs & PvP Packs', icon: Package },
-  { id: 'wardrobe', label: '3D Skin Wardrobe', icon: Shirt },
-  { id: 'market', label: 'MINIA Market', icon: ShoppingBag },
-  { id: 'fps', label: 'FPS Boost Lab', icon: Zap },
-  { id: 'features', label: 'Client & PvP HUD', icon: Sparkles }
+  { id: 'home', short: 'Home', label: 'Home Arena', icon: Compass },
+  { id: 'versions', short: 'Profiles', label: 'Profiles & Versions', icon: Blocks },
+  { id: 'mods', short: 'Mods', label: 'Mods, Packs & PvP Packs', icon: Flame },
+  { id: 'wardrobe', short: 'Skins', label: '3D Skin Wardrobe', icon: UserSquare2 },
+  { id: 'market', short: 'Market', label: 'MINIA Market', icon: Store },
+  { id: 'fps', short: 'FPS', label: 'FPS Boost Lab', icon: Gauge },
+  { id: 'features', short: 'HUD', label: 'Client & PvP HUD', icon: SlidersHorizontal }
 ];
 
 const RAIL_BOTTOM = [
-  { id: 'extras', label: 'Servers & Worlds', icon: Globe },
-  { id: 'accounts', label: 'Microsoft & Local Accounts', icon: UserCheck },
-  { id: 'settings', label: 'Themes & Settings', icon: Palette }
+  { id: 'extras', short: 'Servers', label: 'Servers & Worlds', icon: Server },
+  { id: 'accounts', short: 'Accounts', label: 'Microsoft & Local Accounts', icon: Shield },
+  { id: 'settings', short: 'Theme', label: 'Themes & Settings', icon: Paintbrush2 }
 ];
 
 export default function Sidebar({ activePage, onNavigate, onQuickLaunch, isRunning }) {
@@ -43,16 +43,17 @@ export default function Sidebar({ activePage, onNavigate, onQuickLaunch, isRunni
               onClick={() => onNavigate(item.id)}
               className={`rail-btn ${active ? 'active' : ''}`}
               aria-label={item.label}
+              title={item.label}
             >
-              <Icon size={19} />
-              <span className="rail-tooltip">{item.label}</span>
+              <Icon size={17} strokeWidth={2.2} />
+              <span className="rail-label">{item.short}</span>
             </button>
           );
         })}
       </div>
 
       <div className="rail-group">
-        <div style={{ width: 28, height: 1, background: 'rgba(255, 255, 255, 0.1)', marginBottom: 2 }} />
+        <div style={{ width: 34, height: 1, background: 'rgba(255, 255, 255, 0.1)', margin: '2px 0' }} />
         {RAIL_BOTTOM.map((item) => {
           const Icon = item.icon;
           const active = activePage === item.id;
@@ -63,9 +64,10 @@ export default function Sidebar({ activePage, onNavigate, onQuickLaunch, isRunni
               onClick={() => onNavigate(item.id)}
               className={`rail-btn ${active ? 'active' : ''}`}
               aria-label={item.label}
+              title={item.label}
             >
-              <Icon size={19} />
-              <span className="rail-tooltip">{item.label}</span>
+              <Icon size={17} strokeWidth={2.2} />
+              <span className="rail-label">{item.short}</span>
             </button>
           );
         })}
@@ -85,9 +87,12 @@ export default function Sidebar({ activePage, onNavigate, onQuickLaunch, isRunni
               boxShadow: '0 6px 18px -4px var(--accent-glow)'
             }}
             aria-label="Quick Launch Active Profile"
+            title={isRunning ? 'Game Running' : 'Quick Launch'}
           >
-            <Play size={18} fill="currentColor" />
-            <span className="rail-tooltip">{isRunning ? 'Game Running' : 'Quick Launch'}</span>
+            <Play size={16} fill="currentColor" />
+            <span className="rail-label" style={{ color: 'inherit', fontWeight: 800 }}>
+              {isRunning ? 'Live' : 'Play'}
+            </span>
           </button>
         )}
       </div>

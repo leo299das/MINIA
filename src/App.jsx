@@ -38,13 +38,14 @@ export default function App() {
   const [toasts, setToasts] = useState([]);
   const [customBgDataUrl, setCustomBgDataUrl] = useState('');
   const [signingInMsa, setSigningInMsa] = useState(false);
+  const [updaterStatus, setUpdaterStatus] = useState(null);
 
   const notify = useCallback((message, type = 'success') => {
     const id = `${Date.now()}-${Math.random()}`;
     setToasts((prev) => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3600);
+    }, type === 'error' ? 7500 : 3600);
   }, []);
 
   useEffect(() => {
@@ -61,6 +62,7 @@ export default function App() {
     }, 5000);
 
     const unsubProgress = window.maniaAPI.onLaunchProgress((prog) => setLaunchProgress(prog));
+    const unsubUpdater = window.maniaAPI.onUpdaterStatus?.((st) => setUpdaterStatus(st));
     const unsubLog = window.maniaAPI.onGameLog((line) => {
       setLogs((prev) => {
         const next = [...prev, line];
@@ -80,6 +82,7 @@ export default function App() {
     return () => {
       clearInterval(statsInterval);
       unsubProgress?.();
+      unsubUpdater?.();
       unsubLog?.();
       unsubGame?.();
     };
@@ -160,16 +163,21 @@ export default function App() {
     setCrashHints([]);
   };
 
-  const handleSignInMicrosoft = async () => {
+  const handleSignInMicrosoft = async (opts) => {
+    const useDeviceCode = Boolean(opts && typeof opts === 'object' && opts.useDeviceCode === true);
+    const onError = opts && typeof opts === 'object' ? opts.onError : null;
     if (signingInMsa) return;
     setSigningInMsa(true);
     try {
-      const next = await window.maniaAPI.signInMicrosoft();
+      const next = useDeviceCode
+        ? await window.maniaAPI.signInMicrosoftDevice()
+        : await window.maniaAPI.signInMicrosoft();
       setState(next);
       const signed = next.accounts.find((a) => a.id === next.activeAccountId);
       notify(`Signed in with Microsoft as ${signed?.username || 'Player'}!`, 'success');
     } catch (err) {
       notify(err.message, 'error');
+      onError?.(err.message);
     } finally {
       setSigningInMsa(false);
     }
@@ -250,6 +258,50 @@ export default function App() {
         />
 
         <main className="content-area">
+          {updaterStatus &&
+            ['available', 'downloading', 'installing'].includes(updaterStatus.state) && (
+              <div
+                className="glass-card"
+                style={{
+                  marginBottom: 14,
+                  padding: '10px 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                  borderColor: 'var(--border-glow)',
+                  background: 'linear-gradient(90deg, rgba(16, 185, 129, 0.16), rgba(56, 189, 248, 0.12))'
+                }}
+              >
+                <div style={{ fontSize: 13, color: '#fff' }}>
+                  <span className="badge badge-accent" style={{ marginRight: 8 }}>
+                    Update v{updaterStatus.latestVersion}
+                  </span>
+                  {updaterStatus.state === 'downloading'
+                    ? `Downloading update installer... ${updaterStatus.percent || 0}%`
+                    : updaterStatus.state === 'installing'
+                    ? 'Launching MINIA Installer...'
+                    : updaterStatus.releaseNotes || 'A new version of MINIA Launcher is available!'}
+                </div>
+                {updaterStatus.state === 'available' && (
+                  <button
+                    type="button"
+                    className="btn-accent"
+                    style={{ padding: '6px 14px', fontSize: 12 }}
+                    onClick={async () => {
+                      try {
+                        await window.maniaAPI.installLauncherUpdate();
+                      } catch (err) {
+                        notify(err.message, 'error');
+                      }
+                    }}
+                  >
+                    Download &amp; Update Now
+                  </button>
+                )}
+              </div>
+            )}
           {activePage === 'home' && (
             <HomePage
               state={state}

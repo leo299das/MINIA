@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   UserPlus,
   Trash2,
@@ -9,16 +9,15 @@ import {
   LogIn,
   RefreshCw,
   Loader2,
-  Sparkles
+  Sparkles,
+  ExternalLink,
+  KeyRound
 } from 'lucide-react';
 import SkinAvatar from '../components/SkinAvatar';
 
 const SKIN_PRESETS = [
   { id: 'steve', label: 'Steve' },
-  { id: 'alex', label: 'Alex' },
-  { id: 'creeper', label: 'Creeper' },
-  { id: 'enderman', label: 'Enderman' },
-  { id: 'knight', label: 'Knight' }
+  { id: 'alex', label: 'Alex' }
 ];
 
 export default function AccountsPage({
@@ -33,6 +32,23 @@ export default function AccountsPage({
   const [skinPreset, setSkinPreset] = useState('steve');
   const [customSkinPath, setCustomSkinPath] = useState('');
   const [refreshingId, setRefreshingId] = useState(null);
+  const [msaDevice, setMsaDevice] = useState(null);
+  const [msaError, setMsaError] = useState('');
+
+  useEffect(() => {
+    const unsub = window.maniaAPI.onMsaDeviceCode?.((dev) => {
+      setMsaDevice(dev || null);
+    });
+    return () => unsub?.();
+  }, []);
+
+  const triggerMsaLogin = async (useDeviceCode) => {
+    setMsaError('');
+    await onSignInMicrosoft({
+      useDeviceCode: Boolean(useDeviceCode),
+      onError: (msg) => setMsaError(msg || 'Microsoft sign-in failed.')
+    });
+  };
 
   const handlePickSkin = async () => {
     const file = await window.maniaAPI.pickSkinFile();
@@ -134,30 +150,114 @@ export default function AccountsPage({
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={signingInMsa}
-            onClick={onSignInMicrosoft}
-            className="btn-mc-play"
-            style={{
-              position: 'relative',
-              zIndex: 2,
-              width: '100%',
-              background: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 65%, #0369a1 100%)',
-              color: '#031321',
-              boxShadow: '0 4px 0 #075985, 0 12px 28px -6px rgba(56, 189, 248, 0.42)'
-            }}
-          >
-            {signingInMsa ? (
-              <>
-                <Loader2 size={16} className="animate-spin" /> Waiting for Microsoft Login...
-              </>
-            ) : (
-              <>
-                <LogIn size={16} /> Sign In with Microsoft Account
-              </>
-            )}
-          </button>
+          {msaDevice ? (
+            <div
+              style={{
+                position: 'relative',
+                zIndex: 2,
+                padding: 14,
+                borderRadius: 12,
+                background: 'rgba(6, 12, 22, 0.9)',
+                border: '1px solid rgba(56, 189, 248, 0.55)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8
+              }}
+            >
+              <div style={{ fontSize: 12, color: '#7dd3fc', fontWeight: 700 }}>
+                Browser opened! Code copied automatically — enter it at microsoft.com/link:
+              </div>
+              <div
+                className="font-mono"
+                style={{
+                  fontSize: 24,
+                  fontWeight: 900,
+                  letterSpacing: '0.18em',
+                  color: '#fff',
+                  textAlign: 'center',
+                  padding: '6px 0'
+                }}
+              >
+                {msaDevice.userCode}
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn-accent"
+                  style={{ flex: 1, justifyContent: 'center', fontSize: 12 }}
+                  onClick={() => window.maniaAPI.openExternalUrl(msaDevice.directUri || msaDevice.verificationUri)}
+                >
+                  <ExternalLink size={13} /> Open Browser Link
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ fontSize: 12 }}
+                  onClick={() => window.maniaAPI.cancelMicrosoftDevice?.()}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <button
+                type="button"
+                disabled={signingInMsa}
+                onClick={() => triggerMsaLogin(false)}
+                className="btn-mc-play"
+                style={{
+                  width: '100%',
+                  background: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 65%, #0369a1 100%)',
+                  color: '#031321',
+                  boxShadow: '0 4px 0 #075985, 0 12px 28px -6px rgba(56, 189, 248, 0.42)'
+                }}
+              >
+                {signingInMsa ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" /> Waiting for Microsoft Login...
+                  </>
+                ) : (
+                  <>
+                    <LogIn size={16} /> Sign In with Microsoft Account
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                disabled={signingInMsa}
+                onClick={() => triggerMsaLogin(true)}
+                className="btn-secondary"
+                style={{
+                  width: '100%',
+                  justifyContent: 'center',
+                  fontSize: 12.5,
+                  borderColor: 'rgba(56, 189, 248, 0.45)',
+                  color: '#bae6fd'
+                }}
+              >
+                <KeyRound size={14} /> Browser Code Sign-In (Works with 2FA &amp; Passkeys)
+              </button>
+            </div>
+          )}
+
+          {msaError && (
+            <div
+              style={{
+                position: 'relative',
+                zIndex: 2,
+                padding: '9px 12px',
+                borderRadius: 10,
+                background: 'rgba(239, 68, 68, 0.14)',
+                border: '1px solid rgba(239, 68, 68, 0.45)',
+                color: '#fca5a5',
+                fontSize: 12
+              }}
+            >
+              {msaError}
+            </div>
+          )}
         </div>
 
         {/* Add Offline Account Card */}
@@ -190,7 +290,20 @@ export default function AccountsPage({
                 onChange={(e) => setUsername(e.target.value)}
                 required
               />
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="btn-accent"
+                  style={{
+                    padding: '6px 13px',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    boxShadow: '0 4px 14px -4px var(--accent-glow)'
+                  }}
+                  onClick={handlePickSkin}
+                >
+                  <ImagePlus size={14} /> {customSkinPath ? 'Custom .PNG Ready ✓' : 'Upload Custom .PNG Skin'}
+                </button>
                 {SKIN_PRESETS.map((p) => (
                   <button
                     key={p.id}
@@ -200,19 +313,11 @@ export default function AccountsPage({
                       setCustomSkinPath('');
                     }}
                     className={skinPreset === p.id && !customSkinPath ? 'btn-accent' : 'btn-secondary'}
-                    style={{ padding: '4px 9px', fontSize: 11.5 }}
+                    style={{ padding: '5px 10px', fontSize: 11.5 }}
                   >
                     {p.label}
                   </button>
                 ))}
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  style={{ padding: '4px 9px', fontSize: 11.5 }}
-                  onClick={handlePickSkin}
-                >
-                  <ImagePlus size={12} /> {customSkinPath ? 'PNG Ready' : 'Skin PNG'}
-                </button>
               </div>
             </div>
           </div>
@@ -324,12 +429,12 @@ export default function AccountsPage({
                   {!isMsa && (
                     <button
                       type="button"
-                      className="btn-secondary"
-                      style={{ padding: '4px 8px', fontSize: 11 }}
+                      className="btn-accent"
+                      style={{ padding: '5px 10px', fontSize: 11.5 }}
                       onClick={() => handleUploadSkinForExisting(acc)}
                       title="Upload Custom Skin PNG"
                     >
-                      <ImagePlus size={12} />
+                      <ImagePlus size={13} /> Skin PNG
                     </button>
                   )}
                   {state.accounts.length > 1 && (

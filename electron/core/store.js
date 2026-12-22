@@ -452,19 +452,24 @@ class LauncherStore {
   redeemMarketOrderCode(rawCode) {
     const verified = verifyOrderCode(rawCode);
     if (!verified) {
-      throw new Error('Invalid MINIA Market order key. Check the code from your receipt.');
+      throw new Error('Invalid MINIA Market order or gift key. Check the code from your receipt.');
     }
     const mkt = this.data.market || { coins: 150, unlockedItems: [...DEFAULT_UNLOCKED], redeemedCodes: [] };
     if (mkt.redeemedCodes.includes(verified.code)) {
       throw new Error('This order key has already been redeemed.');
     }
-    const grants = [verified.item.id, ...(verified.item.unlocks || [])];
+    const grants = verified.item ? [verified.item.id, ...(verified.item.unlocks || [])] : [];
     mkt.unlockedItems = Array.from(new Set([...mkt.unlockedItems, ...grants]));
     mkt.redeemedCodes = [...mkt.redeemedCodes, verified.code];
-    mkt.coins = (mkt.coins || 0) + 50;
+    const bonusCoins = verified.grantCoins > 0 ? Number(verified.grantCoins) : 50;
+    mkt.coins = (mkt.coins || 0) + bonusCoins;
     this.data.market = mkt;
     this.saveData();
-    return { item: verified.item, bonusCoins: 50, state: this.data };
+    return {
+      item: verified.item || { id: 'minia-coins', name: `${bonusCoins} MINIA Coins` },
+      bonusCoins,
+      state: this.data
+    };
   }
 
   // Profiles

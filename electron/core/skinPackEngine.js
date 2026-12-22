@@ -61,6 +61,51 @@ const PRESET_SKIN_COLORS = {
   }
 };
 
+const CAPE_PALETTES = {
+  'emerald-cape': {
+    bgTop: [6, 95, 70, 255],
+    bgBot: [4, 47, 46, 255],
+    border: [52, 211, 153, 255],
+    emblem: [167, 243, 208, 255]
+  },
+  'minemc-cape': {
+    bgTop: [3, 105, 161, 255],
+    bgBot: [12, 74, 110, 255],
+    border: [56, 189, 248, 255],
+    emblem: [224, 242, 254, 255]
+  },
+  'void-cloak': {
+    bgTop: [88, 28, 135, 255],
+    bgBot: [24, 10, 49, 255],
+    border: [192, 132, 252, 255],
+    emblem: [240, 171, 252, 255]
+  },
+  'crimson-cape': {
+    bgTop: [153, 27, 27, 255],
+    bgBot: [69, 10, 10, 255],
+    border: [251, 146, 60, 255],
+    emblem: [254, 215, 170, 255]
+  },
+  'aether-wings': {
+    bgTop: [15, 118, 110, 255],
+    bgBot: [6, 78, 59, 255],
+    border: [45, 212, 191, 255],
+    emblem: [204, 251, 241, 255]
+  },
+  'royal-crown': {
+    bgTop: [146, 64, 14, 255],
+    bgBot: [69, 26, 3, 255],
+    border: [251, 191, 36, 255],
+    emblem: [254, 240, 138, 255]
+  },
+  'minia-supporter-bundle': {
+    bgTop: [20, 83, 45, 255],
+    bgBot: [15, 23, 42, 255],
+    border: [250, 204, 21, 255],
+    emblem: [52, 211, 153, 255]
+  }
+};
+
 function crc32(buf) {
   let c = 0xffffffff;
   for (let i = 0; i < buf.length; i++) {
@@ -81,9 +126,7 @@ function makeChunk(type, data) {
   return Buffer.concat([len, typeBuf, data, crc]);
 }
 
-function encodePng64(pixels) {
-  const width = 64;
-  const height = 64;
+function encodeRgbaPng(width, height, pixels) {
   const raw = Buffer.alloc(height * (1 + width * 4));
   for (let y = 0; y < height; y++) {
     const rowStart = y * (1 + width * 4);
@@ -157,12 +200,103 @@ function buildPresetSkinPngBuffer(preset = 'steve') {
   fill(0, 29, 16, 3, pal.shoes);
   fill(16, 61, 16, 3, pal.shoes);
 
-  return encodePng64(pixels);
+  return encodeRgbaPng(64, 64, pixels);
+}
+
+/**
+ * Generates an official Minecraft 64x32 Cape PNG texture buffer for in-game rendering via CustomSkinLoader.
+ */
+function buildCapePngBuffer(capeId) {
+  const pal = CAPE_PALETTES[capeId];
+  if (!pal) return null;
+
+  const width = 64;
+  const height = 32;
+  const pixels = new Uint8Array(width * height * 4);
+  const put = (x, y, rgba) => {
+    if (x < 0 || x >= width || y < 0 || y >= height) return;
+    const i = (y * width + x) * 4;
+    pixels[i] = rgba[0];
+    pixels[i + 1] = rgba[1];
+    pixels[i + 2] = rgba[2];
+    pixels[i + 3] = rgba[3];
+  };
+
+  // Fill entire cape front & back UV area (x: 0..22, y: 0..17) with sleek metallic border + bottom chevron trim
+  for (let y = 0; y <= 17; y++) {
+    const mix = y / 17;
+    const grad = [
+      Math.round(pal.bgTop[0] + (pal.bgBot[0] - pal.bgTop[0]) * mix),
+      Math.round(pal.bgTop[1] + (pal.bgBot[1] - pal.bgTop[1]) * mix),
+      Math.round(pal.bgTop[2] + (pal.bgBot[2] - pal.bgTop[2]) * mix),
+      255
+    ];
+    for (let x = 0; x <= 22; x++) {
+      const isEdge = x === 1 || x === 10 || x === 12 || x === 21 || y === 1 || y === 16;
+      put(x, y, isEdge ? pal.border : grad);
+    }
+  }
+
+  // Sleek stylized wing/V-chevron emblem (avoids clunky block cross look)
+  for (const ox of [1, 12]) {
+    put(ox + 2, 5, pal.emblem); put(ox + 7, 5, pal.emblem);
+    put(ox + 3, 6, pal.emblem); put(ox + 6, 6, pal.emblem);
+    put(ox + 4, 7, pal.emblem); put(ox + 5, 7, pal.emblem);
+    put(ox + 3, 9, pal.border); put(ox + 6, 9, pal.border);
+    put(ox + 4, 10, pal.emblem); put(ox + 5, 10, pal.emblem);
+    put(ox + 4, 13, pal.border); put(ox + 5, 13, pal.border);
+  }
+
+  return encodeRgbaPng(width, height, pixels);
+}
+
+function getAccountSkinPngBuffer(account) {
+  if (!account) return null;
+  if (account.customSkinPath && fs.existsSync(account.customSkinPath)) {
+    return fs.readFileSync(account.customSkinPath);
+  }
+  if (account.type === 'microsoft') {
+    return null; // Keep official Mojang skin unless user uploaded a custom override
+  }
+  return buildPresetSkinPngBuffer(account.skinPreset || 'steve');
+}
+
+/**
+ * Configures CustomSkinLoader so every MINIA player sees custom skins & MINIA capes
+ * on Singleplayer AND Multiplayer servers (just like Millida Launcher).
+ */
+function writeCustomSkinLoaderConfig(instanceDir, publicApiBase = 'https://www.minemc.sbs') {
+  if (!instanceDir) return null;
+  const cslDir = path.join(instanceDir, 'CustomSkinLoader');
+  fs.mkdirSync(cslDir, { recursive: true });
+  const root = `${publicApiBase.replace(/\/+$/, '')}/api/public/csl/`;
+  const cfgPath = path.join(cslDir, 'CustomSkinLoader.json');
+  const cfg = {
+    enable: true,
+    enableDynamicSkull: true,
+    enableTransparentSkin: true,
+    enableCape: true,
+    forceLoadAllTextures: true,
+    loadlist: [
+      {
+        name: 'MINIA Network',
+        type: 'CustomSkinAPI',
+        root
+      },
+      {
+        name: 'Mojang',
+        type: 'MojangAPI'
+      }
+    ]
+  };
+  fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2), 'utf8');
+  return cfgPath;
 }
 
 /**
  * Ensures an offline account's custom PNG skin (or preset skin) appears directly
- * inside singleplayer and offline worlds by packaging a lightweight override resource pack.
+ * inside singleplayer and offline worlds even without mods (e.g., Vanilla or Rust),
+ * alongside CustomSkinLoader for full multiplayer sync on Fabric.
  */
 function syncAccountSkinPack({ account, instanceDir }) {
   if (!account || !instanceDir) return { applied: false };
@@ -171,7 +305,6 @@ function syncAccountSkinPack({ account, instanceDir }) {
   const isLocal = account.type !== 'microsoft';
 
   if (!hasCustomPng && !isLocal) {
-    // Official Microsoft skin without local override: do not mask Mojang's official server skin
     updateOptionsTxtResourcePack(instanceDir, SKIN_PACK_FILENAME, false);
     return { applied: false, reason: 'microsoft-online-skin' };
   }
@@ -194,7 +327,6 @@ function syncAccountSkinPack({ account, instanceDir }) {
   };
   zip.addFile('pack.mcmeta', Buffer.from(JSON.stringify(mcmeta, null, 2), 'utf8'));
 
-  // Cover all Minecraft 1.19.3–26.x default player skins (wide + slim) and legacy 1.8–1.19 paths
   for (const name of DEFAULT_MOJANG_SKINS) {
     zip.addFile(`assets/minecraft/textures/entity/player/wide/${name}.png`, skinBuffer);
     zip.addFile(`assets/minecraft/textures/entity/player/slim/${name}.png`, skinBuffer);
@@ -216,5 +348,8 @@ function syncAccountSkinPack({ account, instanceDir }) {
 module.exports = {
   SKIN_PACK_FILENAME,
   syncAccountSkinPack,
-  buildPresetSkinPngBuffer
+  buildPresetSkinPngBuffer,
+  buildCapePngBuffer,
+  getAccountSkinPngBuffer,
+  writeCustomSkinLoaderConfig
 };

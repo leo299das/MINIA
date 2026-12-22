@@ -285,6 +285,33 @@ function createEditionBannerPng(accent) {
   });
 }
 
+function createMiniaSplashPng(primary, accent) {
+  const text = 'MINIA CLIENT';
+  const charScale = 6;
+  const charAdvance = 6 * charScale;
+  const totalWidth = text.length * charAdvance - charScale;
+  const startX = Math.floor((512 - totalWidth) / 2);
+  const startY = 216;
+  const barY = startY + 7 * charScale + 18;
+
+  return encodeRgbaPng(512, 512, (x, y) => {
+    // Accent underline bar under MINIA CLIENT splash logo
+    if (y >= barY && y < barY + 6 && x >= startX && x < startX + totalWidth) {
+      return x < startX + Math.floor(totalWidth * 0.45) ? primary : accent;
+    }
+    const rx = x - startX;
+    const ry = y - startY;
+    if (rx < 0 || ry < 0 || ry >= 7 * charScale) return [0, 0, 0, 0];
+    const chIdx = Math.floor(rx / charAdvance);
+    const localX = Math.floor((rx % charAdvance) / charScale);
+    const localY = Math.floor(ry / charScale);
+    if (chIdx >= text.length || localX >= 5) return [0, 0, 0, 0];
+    const glyph = PIXEL_FONT_5X7[text[chIdx]];
+    if (!glyph || glyph[localY][localX] !== '1') return [0, 0, 0, 0];
+    return chIdx < 5 ? accent : [248, 250, 252, 255];
+  });
+}
+
 function createDarkPanoramaPng(primary, accent, faceIdx) {
   const size = 256;
   return encodeRgbaPng(size, size, (x, y) => {
@@ -388,10 +415,11 @@ function installMiniaPvpPack(instanceDir, variantId = 'minia-pvp-emerald', enabl
   zip.addFile('assets/minecraft/textures/gui/sprites/widget/button_disabled.png', createDarkUiButtonPng(variant.primary, false, true));
   zip.addFile('assets/minecraft/textures/gui/sprites/widget/button_disabled.png.mcmeta', Buffer.from(buttonMcmeta, 'utf8'));
 
-  // Dark PvP Hotbar + Glowing Selection + Custom MINIA Client Edition Banner + Dark Twilight Panorama + Splashes
+  // Dark PvP Hotbar + Glowing Selection + Custom MINIA Client Edition Banner + MINIA Splash + Dark Twilight Panorama + Splashes
   zip.addFile('assets/minecraft/textures/gui/sprites/hud/hotbar.png', createDarkHotbarPng(variant.primary));
   zip.addFile('assets/minecraft/textures/gui/sprites/hud/hotbar_selection.png', createHotbarSelectionPng(variant.primary, variant.accent));
   zip.addFile('assets/minecraft/textures/gui/title/edition.png', createEditionBannerPng(variant.accent));
+  zip.addFile('assets/minecraft/textures/gui/title/mojangstudios.png', createMiniaSplashPng(variant.primary, variant.accent));
   zip.addFile(
     'assets/minecraft/texts/splashes.txt',
     Buffer.from(

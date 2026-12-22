@@ -4,17 +4,32 @@ const path = require('path');
 const os = require('os');
 
 const { LauncherStore, generateOfflineUUID } = require('../electron/core/store');
-const { buildJvmFlags, applyOptionsTxtOptimization, restoreOptionsTxtBackup } = require('../electron/core/fpsOptimizer');
+const {
+  buildJvmFlags,
+  applyOptionsTxtOptimization,
+  restoreOptionsTxtBackup,
+  deduplicateModsFolder,
+  syncSodiumOptions,
+  syncCleanHudConfig
+} = require('../electron/core/fpsOptimizer');
 const { checkRules, mavenToRelativePath, getVersionManifest, resolveEffectiveVersionJson } = require('../electron/core/mojangEngine');
 const { getFabricLoaders } = require('../electron/core/loaderEngine');
 const { searchModrinth, FASTCLIENT_BUNDLE_MODS } = require('../electron/core/modrinthClient');
 const { detectJavaRuntimes, ensureCompatibleJava } = require('../electron/core/javaManager');
 const { listInstalledContent, toggleContentItem, backupWorldToZip, analyzeCrashLogs } = require('../electron/core/extrasManager');
-const { findHorizonExecutables, getHorizonStatus, getHorizonReleaseInfo, syncHorizonConfig } = require('../electron/core/horizonEngine');
+const { findHorizonExecutables, getHorizonStatus, getHorizonReleaseInfo, syncHorizonConfig, buildRustSessionPayload } = require('../electron/core/horizonEngine');
 const { isFileAlreadyValid } = require('../electron/core/fastDownloader');
 const { installMiniaPvpPack, getPvpPackStatus } = require('../electron/core/pvpPackEngine');
-const { verifyOrderCode } = require('../electron/core/marketCatalog');
-const { syncAccountSkinPack } = require('../electron/core/skinPackEngine');
+const { MARKET_ITEMS, verifyOrderCode } = require('../electron/core/marketCatalog');
+const {
+  syncAccountSkinPack,
+  buildCapePngBuffer,
+  getAccountSkinPngBuffer,
+  writeCustomSkinLoaderConfig
+} = require('../electron/core/skinPackEngine');
+const { startMicrosoftDeviceCode, formatUuid } = require('../electron/core/microsoftAuth');
+const { compareSemver, isTrustedUpdateUrl } = require('../electron/core/autoUpdater');
+const { createPublicServer } = require('../server/public-api');
 const adminPath = path.join(__dirname, '..', 'admin-panel', 'server.js');
 const hasPrivateAdmin = fs.existsSync(adminPath);
 const crypto = require('crypto');
@@ -59,6 +74,11 @@ async function runTests() {
     assert.strictEqual(msa.type, 'microsoft');
     assert.strictEqual(msa.username, 'PremiumPlayer');
     assert.strictEqual(store.getState().activeAccountId, msa.id);
+    assert.strictEqual(formatUuid('11111111222233334444555555555555'), '11111111-2222-3333-4444-555555555555');
+    const devCode = await startMicrosoftDeviceCode();
+    assert(devCode.userCode && devCode.deviceCode && devCode.directUri.includes('otc='), 'Microsoft Device Code flow should generate a valid code');
+    const rustSess = buildRustSessionPayload(msa);
+    assert(rustSess && rustSess.user_type === 'msa' && rustSess.access_token === 'tok-abc' && rustSess.uuid === '11111111222233334444555555555555', 'Rust Edition should serialize MSA --session-file payload');
 
     // 2. FPS Optimizer
     const flags25 = buildJvmFlags('zgc-lowlatency', 4096, 25);
@@ -73,9 +93,24 @@ async function runTests() {
     const patched = fs.readFileSync(path.join(instDir, 'options.txt'), 'utf8');
     assert(patched.includes('enableVsync:false'));
     assert(patched.includes('renderDistance:10'));
+    assert(patched.includes('simulationDistance:5'));
     restoreOptionsTxtBackup(instDir);
     const restored = fs.readFileSync(path.join(instDir, 'options.txt'), 'utf8');
     assert(restored.includes('enableVsync:true'));
+
+    // Deduplicate older mod versions + Clean HUD + Sodium config
+    const dupeModsDir = path.join(tmpDir, 'dupe-mods');
+    fs.mkdirSync(dupeModsDir, { recursive: true });
+    fs.writeFileSync(path.join(dupeModsDir, 'sodium-fabric-0.9.2+mc26.3.jar'), 'old');
+    fs.writeFileSync(path.join(dupeModsDir, 'sodium-fabric-0.9.4+mc26.3.jar'), 'new');
+    const removedDupes = deduplicateModsFolder(dupeModsDir);
+    assert.deepStrictEqual(removedDupes, ['sodium-fabric-0.9.2+mc26.3.jar']);
+    assert(fs.existsSync(path.join(dupeModsDir, 'sodium-fabric-0.9.4+mc26.3.jar')));
+
+    const hudCfg = fs.readFileSync(syncCleanHudConfig(instDir, { hudFps: true, hudPing: true, hudCoords: true }), 'utf8');
+    assert(hudCfg.includes('Time.Enabled=false') && hudCfg.includes('Momentum.Enabled=false') && hudCfg.includes('FPS.Scale=0.85'));
+    const sodCfg = JSON.parse(fs.readFileSync(syncSodiumOptions(instDir), 'utf8'));
+    assert.strictEqual(sodCfg.performance.chunk_builder_threads, 3);
 
     // 3. Mojang rules & Maven path
     assert.strictEqual(checkRules([{ action: 'allow', os: { name: 'windows' } }]), true);
@@ -173,12 +208,14 @@ async function runTests() {
     assert.strictEqual(await isFileAlreadyValid(fastTestFile, { expectedSize: 2048, fastCheck: true }), false);
 
     // 8. MINIA PvP + Dark Client UI Resource Pack generator & Market entitlements
+    console.log('[Test 8a] Installing PvP CleanPack...');
     const pvpPackRes = installMiniaPvpPack(instDir, 'minia-pvp-emerald', true);
     assert(fs.existsSync(pvpPackRes.zipPath), 'MINIA-PvP-CleanPack.zip should exist');
     const AdmZipCheck = require('adm-zip');
     const pvpZip = new AdmZipCheck(pvpPackRes.zipPath);
     assert(pvpZip.getEntry('assets/minecraft/textures/gui/sprites/widget/button.png'), 'Should include dark UI button');
     assert(pvpZip.getEntry('assets/minecraft/textures/gui/title/edition.png'), 'Should include MINIA CLIENT edition banner');
+    assert(pvpZip.getEntry('assets/minecraft/textures/gui/title/mojangstudios.png'), 'Should include MINIA CLIENT custom splash');
     assert(pvpZip.getEntry('assets/minecraft/textures/gui/sprites/hud/hotbar.png'), 'Should include dark PvP hotbar');
     assert(pvpZip.getEntry('assets/minecraft/textures/gui/title/background/panorama_0.png'), 'Should include smooth twilight panorama');
     assert(FASTCLIENT_BUNDLE_MODS.some((m) => m.slug === 'simple-voice-chat'), 'Client pack should include Simple Voice Chat');
@@ -192,16 +229,248 @@ async function runTests() {
     assert(store.getState().market.unlockedItems.includes('minemc-cape'), 'Should unlock minemc-cape via coins');
     assert.strictEqual(store.getState().market.coins, 50);
 
+    // Verify all Market catalog items use INR & existing artwork in public/market/
+    for (const item of MARKET_ITEMS) {
+      assert.strictEqual(typeof item.priceInr, 'number', `${item.id} should have INR price`);
+      const artFile = path.join(__dirname, '..', 'public', item.image.replace(/^\.\//, ''));
+      assert(fs.existsSync(artFile), `Missing launcher market artwork: ${artFile}`);
+    }
+
+    // Hardened Public API Server + Stealth 404 + Security Headers + Orders
+    console.log('[Test 8b] Verifying hardened Public API & security headers...');
+    const pubDataDir = path.join(tmpDir, 'pub-data');
+    const pubServer = createPublicServer({ dataDir: pubDataDir });
+    await new Promise((r) => pubServer.listen(0, '127.0.0.1', r));
+    const pubBase = `http://127.0.0.1:${pubServer.address().port}`;
+    try {
+      const homeRes = await fetch(`${pubBase}/`);
+      assert.strictEqual(homeRes.status, 200);
+      assert.strictEqual(homeRes.headers.get('x-frame-options'), 'DENY');
+      assert.strictEqual(homeRes.headers.get('x-content-type-options'), 'nosniff');
+      assert(homeRes.headers.get('content-security-policy').includes("frame-ancestors 'none'"));
+      await homeRes.text();
+
+      for (const probe of ['/admin', '/.env', '/.git/config', '/wp-admin', '/minia-owner.vault.enc', '/api/admin/status']) {
+        const probeRes = await fetch(`${pubBase}${probe}`);
+        assert.strictEqual(probeRes.status, 404, `Probe path ${probe} must return stealth 404`);
+        await probeRes.text();
+      }
+
+      const catRes = await fetch(`${pubBase}/api/public/catalog`);
+      const catJson = await catRes.json();
+      assert.strictEqual(catJson.currency, 'INR');
+      assert(catJson.items.length >= 8);
+
+      const ordRes = await fetch(`${pubBase}/api/public/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ign: 'ManiaTester', email: 'buyer@example.com', utr: 'UTR12345', itemIds: ['void-cloak', 'rank-doom_god'] })
+      });
+      assert.strictEqual(ordRes.status, 201);
+      const ordJson = await ordRes.json();
+      assert(ordJson.orderId.startsWith('ORD-'));
+      assert.strictEqual(ordJson.totalInr, 2149);
+      assert.strictEqual(ordJson.status, 'pending');
+
+      const stPendingRes = await fetch(`${pubBase}/api/public/orders/status?orderId=${ordJson.orderId}`);
+      const stPending = await stPendingRes.json();
+      assert.strictEqual(stPending.orders[0].status, 'pending');
+      assert.strictEqual(stPending.orders[0].email, undefined, 'Status endpoint must not leak buyer email');
+
+      const ordRejectRes = await fetch(`${pubBase}/api/public/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ign: 'FakePayer', email: 'fake@example.com', utr: 'BADUTR000', itemIds: ['rank-vip'] })
+      });
+      const ordRejectJson = await ordRejectRes.json();
+
+      const pres1 = await fetch(`${pubBase}/api/public/presence`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: 'cli-1', ign: 'ManiaTester', accountType: 'microsoft', status: 'playing', edition: 'java', version: '26.4' })
+      });
+      assert.strictEqual(pres1.status, 200);
+      await pres1.text();
+
+      const pres2 = await fetch(`${pubBase}/api/public/presence`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: 'cli-2', ign: 'PlayerTwo', accountType: 'offline', status: 'browsing', edition: 'rust', version: '26.3' })
+      });
+      assert.strictEqual(pres2.status, 200);
+      await pres2.text();
+
+      // CustomSkinAPI multiplayer skin & cape upload + retrieval
+      const skinPng = getAccountSkinPngBuffer(acc);
+      const capePng = buildCapePngBuffer('void-cloak');
+      assert(skinPng && skinPng.length > 50, 'Account skin PNG should be generated');
+      assert(capePng && capePng.length > 50, '64x32 Cape PNG should be generated');
+      const syncRes = await fetch(`${pubBase}/api/public/csl/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ign: 'ManiaTester',
+          model: 'default',
+          skinPngBase64: skinPng.toString('base64'),
+          capePngBase64: capePng.toString('base64')
+        })
+      });
+      assert.strictEqual(syncRes.status, 200);
+      await syncRes.text();
+
+      const cslProfileRes = await fetch(`${pubBase}/api/public/csl/ManiaTester.json`);
+      assert.strictEqual(cslProfileRes.status, 200);
+      const cslProfile = await cslProfileRes.json();
+      assert(cslProfile.skins?.default, 'CSL profile should return skin SHA-256 hash');
+      assert(cslProfile.cape, 'CSL profile should return cape SHA-256 hash');
+
+      const capeTexRes = await fetch(`${pubBase}/api/public/csl/textures/${cslProfile.cape}`);
+      assert.strictEqual(capeTexRes.status, 200);
+      assert.strictEqual(capeTexRes.headers.get('content-type'), 'image/png');
+      const capeBytes = Buffer.from(await capeTexRes.arrayBuffer());
+      assert.strictEqual(capeBytes[0], 0x89);
+      assert.strictEqual(capeBytes[1], 0x50);
+
+      // Reviews & Donations Public APIs
+      const revPost = await fetch(`${pubBase}/api/public/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ign: 'ManiaTester', title: 'Super Clean', comment: 'Rust FPS and MineMC SMP are smooth!', target: 'both', rating: 5 })
+      });
+      assert.strictEqual(revPost.status, 201);
+      const revPostJson = await revPost.json();
+      assert(revPostJson.review.id.startsWith('REV-'));
+
+      const revGet = await fetch(`${pubBase}/api/public/reviews`);
+      const revGetJson = await revGet.json();
+      assert.strictEqual(revGetJson.totalCount, 1);
+      assert.strictEqual(revGetJson.averageRating, 5);
+
+      const donPost = await fetch(`${pubBase}/api/public/donations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ign: 'DonorOne', amountInr: 250, utr: 'FAMPAY999888', cause: 'both', note: 'Keep hosting strong!' })
+      });
+      assert.strictEqual(donPost.status, 201);
+      const donPostJson = await donPost.json();
+      assert(donPostJson.donationId.startsWith('DON-'));
+
+      const donGetPending = await fetch(`${pubBase}/api/public/donations`);
+      const donGetPendingJson = await donGetPending.json();
+      assert.strictEqual(donGetPendingJson.donations.length, 0, 'Unconfirmed donations stay hidden from Supporters Wall until verified');
+    } finally {
+      console.log('[Test 8c] Closing Public API test server...');
+      pubServer.closeAllConnections?.();
+      await new Promise((r) => pubServer.close(r));
+    }
+
     if (hasPrivateAdmin) {
-      const { signEd25519LicenseKey } = require(adminPath);
-      const code = signEd25519LicenseKey('void-cloak', 'ManiaTester');
-      assert(verifyOrderCode(code), 'Client public key should verify Ed25519 key signed by backend admin-panel');
-      store.redeemMarketOrderCode(code);
-      assert(store.getState().market.unlockedItems.includes('void-cloak'), 'Should unlock void-cloak via backend Ed25519 key');
-      assert.strictEqual(verifyOrderCode(`${code}tampered`), null, 'Tampered key must fail Ed25519 verification');
+      console.log('[Test 8d] Verifying hidden Private Owner Admin backend...');
+      const { createAdminServer } = require(adminPath);
+      const admKeysDir = path.join(__dirname, '..', 'admin-panel', '.keys');
+      const admVaultPath = path.join(tmpDir, 'test-admin.vault.enc');
+      const admServer = createAdminServer({
+        keysDir: admKeysDir,
+        vaultPath: admVaultPath,
+        publicDataDir: pubDataDir,
+        secretPrefix: '/minia-test-secret'
+      });
+      await new Promise((r) => admServer.listen(0, '127.0.0.1', r));
+      const admBase = `http://127.0.0.1:${admServer.address().port}`;
+      try {
+        // Without secret prefix -> Stealth 404
+        assert.strictEqual((await fetch(`${admBase}/`)).status, 404);
+        assert.strictEqual((await fetch(`${admBase}/admin`)).status, 404);
+        assert.strictEqual((await fetch(`${admBase}/api/status`)).status, 404);
+
+        const setupRes = await fetch(`${admBase}/minia-test-secret/api/auth/setup`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: 'SuperSecret123' })
+        });
+        assert.strictEqual(setupRes.status, 200);
+        const cookie = setupRes.headers.get('set-cookie').split(';')[0];
+
+        const grantRes = await fetch(`${admBase}/minia-test-secret/api/gifts/grant`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookie },
+          body: JSON.stringify({ buyerIgn: 'ManiaTester', itemId: 'void-cloak', grantCoins: 250, note: 'Test Gift' })
+        });
+        const grantJson = await grantRes.json();
+        assert.strictEqual(grantRes.status, 200);
+        assert(verifyOrderCode(grantJson.gift.key), 'Admin-minted gift key should verify via Ed25519 public key');
+        const redeemed = store.redeemMarketOrderCode(grantJson.gift.key);
+        assert(store.getState().market.unlockedItems.includes('void-cloak'));
+        assert.strictEqual(redeemed.bonusCoins, 250);
+        assert.strictEqual(store.getState().market.coins, 300);
+
+        const annRes = await fetch(`${admBase}/minia-test-secret/api/announcements`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookie },
+          body: JSON.stringify({ badge: 'EVENT', title: 'Season 5', message: 'Free starter cloak live!' })
+        });
+        assert.strictEqual(annRes.status, 200);
+        await annRes.text();
+
+        const vaultRes = await fetch(`${admBase}/minia-test-secret/api/vault`, { headers: { Cookie: cookie } });
+        const vaultJson = await vaultRes.json();
+        assert.strictEqual(vaultJson.stats.loggedInNow, 2);
+        assert.strictEqual(vaultJson.stats.playingNow, 1);
+        assert.strictEqual(vaultJson.stats.microsoftNow, 1);
+        assert.strictEqual(vaultJson.liveUsers.length, 2);
+
+        // Owner Confirm Payment -> delivers Market key & marks mixed order confirmed
+        const pendingOrd = vaultJson.orders.find((o) => o.ign === 'ManiaTester');
+        const confirmRes = await fetch(`${admBase}/minia-test-secret/api/orders/confirm`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookie },
+          body: JSON.stringify({ orderId: pendingOrd.orderId })
+        });
+        const confirmJson = await confirmRes.json();
+        assert.strictEqual(confirmRes.status, 200);
+        assert.strictEqual(confirmJson.order.status, 'confirmed');
+        assert.strictEqual(confirmJson.keys.length, 1, 'Should mint key for void-cloak in mixed order');
+        assert(verifyOrderCode(confirmJson.keys[0]));
+
+        // Owner Reject unpaid order
+        const unpaidOrd = vaultJson.orders.find((o) => o.ign === 'FakePayer');
+        const rejectRes = await fetch(`${admBase}/minia-test-secret/api/orders/reject`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookie },
+          body: JSON.stringify({ orderId: unpaidOrd.orderId })
+        });
+        assert.strictEqual(rejectRes.status, 200);
+        const rejJson = await rejectRes.json();
+        assert.strictEqual(rejJson.orders.find((o) => o.orderId === unpaidOrd.orderId).status, 'rejected');
+
+        // Confirm pending Donation & moderate Review in Admin Console
+        const pendingDon = vaultJson.donations.find((d) => d.ign === 'DonorOne');
+        assert(pendingDon, 'Admin vault should list submitted donation');
+        const donConfRes = await fetch(`${admBase}/minia-test-secret/api/donations/confirm`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookie },
+          body: JSON.stringify({ donationId: pendingDon.donationId })
+        });
+        assert.strictEqual(donConfRes.status, 200);
+        const donConfJson = await donConfRes.json();
+        assert.strictEqual(donConfJson.donations[0].status, 'confirmed');
+
+        const revDelRes = await fetch(`${admBase}/minia-test-secret/api/reviews`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json', Cookie: cookie },
+          body: JSON.stringify({ id: vaultJson.reviews[0].id })
+        });
+        assert.strictEqual(revDelRes.status, 200);
+        const revDelJson = await revDelRes.json();
+        assert.strictEqual(revDelJson.reviews.length, 0);
+      } finally {
+        console.log('[Test 8e] Closing Private Admin test server...');
+        admServer.closeAllConnections?.();
+        await new Promise((r) => admServer.close(r));
+      }
     } else {
       const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
-      const payloadB64 = Buffer.from(JSON.stringify({ itemId: 'void-cloak' }), 'utf8').toString('base64url');
+      const payloadB64 = Buffer.from(JSON.stringify({ itemId: 'void-cloak', grantCoins: 150 }), 'utf8').toString('base64url');
       const sigB64 = crypto.sign(null, Buffer.from(payloadB64, 'utf8'), privateKey).toString('base64url');
       const code = `MINIA1.${payloadB64}.${sigB64}`;
       assert(verifyOrderCode(code, publicKey.export({ type: 'spki', format: 'pem' })));
@@ -209,12 +478,24 @@ async function runTests() {
     }
     assert.strictEqual(fs.existsSync(path.join(__dirname, '..', 'electron', 'core', 'adminVault.js')), false, 'No admin vault should live in client electron/');
 
-    // 9. In-World Custom Skin Pack override
+    // 9. In-World Custom Skin Pack + CustomSkinLoader.json config
     const skinSync = syncAccountSkinPack({ account: acc, instanceDir: instDir });
     assert.strictEqual(skinSync.applied, true);
     assert(fs.existsSync(skinSync.zipPath), 'MINIA-CustomSkin.zip should be written to resourcepacks/');
     const optsWithSkin = fs.readFileSync(path.join(instDir, 'options.txt'), 'utf8');
     assert(optsWithSkin.includes('file/MINIA-CustomSkin.zip'), 'options.txt should enable custom skin resource pack');
+
+    // 10. Auto-Updater Semver & Trusted HTTPS Host Checks
+    assert.strictEqual(compareSemver('1.0.10', '1.0.2'), 1);
+    assert.strictEqual(compareSemver('v1.0.0', '1.0.0'), 0);
+    assert.strictEqual(isTrustedUpdateUrl('https://www.minemc.sbs/downloads/MINIA-Launcher-Setup-1.0.1.exe'), true);
+    assert.strictEqual(isTrustedUpdateUrl('https://github.com/leo299das/MINIA/releases/download/v1.0.1/MINIA-Launcher-Setup-1.0.1.exe'), true);
+    assert.strictEqual(isTrustedUpdateUrl('https://evil-site.example/payload.exe'), false);
+    const cslCfgPath = writeCustomSkinLoaderConfig(instDir, 'https://www.minemc.sbs');
+    assert(fs.existsSync(cslCfgPath), 'CustomSkinLoader.json should be written cleanly');
+    const cslCfg = JSON.parse(fs.readFileSync(cslCfgPath, 'utf8'));
+    assert.strictEqual(cslCfg.loadlist[0].type, 'CustomSkinAPI');
+    assert.strictEqual(cslCfg.loadlist[0].root, 'https://www.minemc.sbs/api/public/csl/');
 
     console.log('ALL TESTS PASSED!');
   } finally {

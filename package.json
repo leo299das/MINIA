@@ -66,21 +66,12 @@
       "signExecutable": false,
       "target": [
         {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
           "target": "nsis",
           "arch": [
             "x64"
           ]
         }
       ]
-    },
-    "portable": {
-      "artifactName": "MINIA-Launcher-Portable-${version}.exe"
     },
     "nsis": {
       "oneClick": false,

@@ -1,12 +1,17 @@
 const dns = require('dns');
 dns.setDefaultResultOrder('ipv4first');
 
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const { LauncherStore } = require('./core/store');
-const { signInWithMicrosoft, refreshMicrosoftSession } = require('./core/microsoftAuth');
+const {
+  signInWithMicrosoft,
+  signInWithMicrosoftDeviceFlow,
+  refreshMicrosoftSession
+} = require('./core/microsoftAuth');
 const { detectJavaRuntimes, installTemurinJava, inspectJavaBinary } = require('./core/javaManager');
 const { getVersionManifest, launchMinecraft } = require('./core/mojangEngine');
 const { getFabricLoaders, getQuiltLoaders } = require('./core/loaderEngine');
@@ -30,13 +35,22 @@ const {
   JVM_PRESETS,
   applyOptionsTxtOptimization,
   restoreOptionsTxtBackup,
-  getOptimizationStatus
+  getOptimizationStatus,
+  deduplicateModsFolder,
+  syncSodiumOptions,
+  syncCleanHudConfig
 } = require('./core/fpsOptimizer');
 const { pingMinecraftServer } = require('./core/serverPinger');
 const { installMiniaPvpPack, updateOptionsTxtResourcePack, getPvpPackStatus, PVP_PACK_VARIANTS } = require('./core/pvpPackEngine');
 const { MARKET_ITEMS } = require('./core/marketCatalog');
-const { syncAccountSkinPack } = require('./core/skinPackEngine');
+const {
+  syncAccountSkinPack,
+  buildCapePngBuffer,
+  getAccountSkinPngBuffer,
+  writeCustomSkinLoaderConfig
+} = require('./core/skinPackEngine');
 const { DiscordRpcClient } = require('./core/discordRpc');
+const { checkForLauncherUpdate, downloadAndLaunchUpdate } = require('./core/autoUpdater');
 
 let discordRpc = new DiscordRpcClient();
 const {
@@ -62,6 +76,100 @@ const isDev = process.env.MANIA_DEV === '1';
 
 function getManiaDataRoot() {
   return path.join(app.getPath('appData'), '.mania-launcher');
+}
+
+const PUBLIC_API_BASE = (process.env.MINIA_PUBLIC_API_URL || 'https://www.minemc.sbs').replace(/\/+$/, '');
+const CLIENT_TELEMETRY_ID = crypto.randomUUID();
+let heartbeatTimer = null;
+
+async function syncProfileToMiniaCsl(account, clientFeatures, unlockedItems = []) {
+  if (process.env.MANIA_SMOKE_TEST === '1' || !account?.username) return;
+  const skinBuf = getAccountSkinPngBuffer(account);
+  const backId = clientFeatures?.cosmeticBack || 'emerald-cape';
+  const hatId = clientFeatures?.cosmeticHat || 'none';
+  const activeCapeId =
+    backId !== 'none' && unlockedItems.includes(backId)
+      ? backId
+      : hatId !== 'none' && unlockedItems.includes(hatId)
+      ? hatId
+      : unlockedItems.includes('emerald-cape')
+      ? 'emerald-cape'
+      : '';
+  const capeBuf = activeCapeId ? buildCapePngBuffer(activeCapeId) : null;
+  if (!skinBuf && !capeBuf) return;
+  const controller = new AbortController();
+  const t = setTimeout(() => controller.abort(), 4500);
+  try {
+    await fetch(`${PUBLIC_API_BASE}/api/public/csl/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        ign: account.username,
+        model: account.skinPreset === 'alex' ? 'slim' : 'default',
+        skinPngBase64: skinBuf ? skinBuf.toString('base64') : '',
+        capePngBase64: capeBuf ? capeBuf.toString('base64') : ''
+      })
+    });
+  } catch {
+    // Graceful fallback if offline
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function ensureCustomSkinLoaderMod(instanceDir, profile, appendLog) {
+  if (!instanceDir || !profile) return;
+  const loader = profile.loader || 'vanilla';
+  if (loader !== 'fabric' && loader !== 'quilt') return;
+  writeCustomSkinLoaderConfig(instanceDir, PUBLIC_API_BASE);
+  const modsDir = path.join(instanceDir, 'mods');
+  fs.mkdirSync(modsDir, { recursive: true });
+  const hasCsl = fs.readdirSync(modsDir).some((f) => /customskinloader/i.test(f));
+  if (!hasCsl) {
+    try {
+      appendLog?.('[MINIA Sync] Installing CustomSkinLoader for multiplayer skins & capes...');
+      await installModrinthProject({
+        projectId: 'customskinloader',
+        projectType: 'mod',
+        mcVersion: profile.version,
+        loader,
+        instanceDir
+      });
+    } catch {
+      // Offline or unsupported snapshot: local resourcepack skin still works!
+    }
+  }
+}
+
+async function sendPresenceHeartbeat(status = 'browsing', extra = {}) {
+  if (process.env.MANIA_SMOKE_TEST === '1' || !store) return;
+  const st = store.getState();
+  const acc = (st.accounts || []).find((a) => a.id === st.activeAccountId);
+  const prof = (st.profiles || []).find((p) => p.id === st.activeProfileId);
+  if (!acc?.username) return;
+  const controller = new AbortController();
+  const t = setTimeout(() => controller.abort(), 3500);
+  try {
+    await fetch(`${PUBLIC_API_BASE}/api/public/presence`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        clientId: CLIENT_TELEMETRY_ID,
+        ign: acc.username,
+        accountType: acc.type === 'microsoft' ? 'microsoft' : 'offline',
+        status,
+        edition: prof?.edition === 'rust' || prof?.loader === 'minia-rust' ? 'rust' : 'java',
+        version: prof?.version || '',
+        server: extra.server || ''
+      })
+    });
+  } catch {
+    // Silent fallback when offline
+  } finally {
+    clearTimeout(t);
+  }
 }
 
 function sendToUI(channel, payload) {
@@ -176,24 +284,139 @@ function registerIpcHandlers() {
     }
     return next;
   });
-  ipcMain.handle('store:updateClientFeatures', (_, patch) => store.updateClientFeatures(patch));
+  ipcMain.handle('store:updateClientFeatures', (_, patch) => {
+    const next = store.updateClientFeatures(patch);
+    const acc = (next.accounts || []).find((a) => a.id === next.activeAccountId);
+    syncProfileToMiniaCsl(acc, next.clientFeatures, next.market?.unlockedItems || []);
+    return next;
+  });
   ipcMain.handle('system:getStats', () => getSystemStats());
 
   // Accounts
   ipcMain.handle('accounts:add', (_, payload) => {
     store.addAccount(payload);
-    return store.getState();
+    const next = store.getState();
+    const acc = (next.accounts || []).find((a) => a.id === next.activeAccountId);
+    syncProfileToMiniaCsl(acc, next.clientFeatures, next.market?.unlockedItems || []);
+    return next;
   });
   ipcMain.handle('accounts:update', (_, { id, patch }) => {
     store.updateAccount(id, patch);
-    return store.getState();
+    const next = store.getState();
+    const acc = (next.accounts || []).find((a) => a.id === next.activeAccountId);
+    syncProfileToMiniaCsl(acc, next.clientFeatures, next.market?.unlockedItems || []);
+    return next;
   });
   ipcMain.handle('accounts:delete', (_, id) => store.deleteAccount(id));
-  ipcMain.handle('accounts:setActive', (_, id) => store.setActiveAccount(id));
+  ipcMain.handle('accounts:setActive', (_, id) => {
+    const next = store.setActiveAccount(id);
+    const acc = (next.accounts || []).find((a) => a.id === next.activeAccountId);
+    syncProfileToMiniaCsl(acc, next.clientFeatures, next.market?.unlockedItems || []);
+    return next;
+  });
+
+  ipcMain.handle('skin:fetchByName', async (_, rawUsername) => {
+    const clean = String(rawUsername || '').trim();
+    if (!/^[A-Za-z0-9_]{2,16}$/.test(clean)) {
+      throw new Error('Enter a valid Minecraft nametag (2-16 letters, numbers, or underscores).');
+    }
+    const headers = { 'User-Agent': 'MINIALauncher/1.0.0' };
+    let skinPng = null;
+    let model = 'default';
+
+    // 1. Official Mojang UUID -> Session Profile -> PNG Texture URL
+    try {
+      const uRes = await fetch(`https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(clean)}`, { headers });
+      if (uRes.ok) {
+        const uJson = await uRes.json();
+        if (uJson?.id) {
+          const pRes = await fetch(`https://sessionserver.mojang.com/session/minecraft/profile/${uJson.id}`, { headers });
+          if (pRes.ok) {
+            const pJson = await pRes.json();
+            const texProp = (pJson?.properties || []).find((p) => p.name === 'textures');
+            if (texProp?.value) {
+              const decoded = JSON.parse(Buffer.from(texProp.value, 'base64').toString('utf8'));
+              const skinInfo = decoded?.textures?.SKIN;
+              if (skinInfo?.metadata?.model === 'slim') model = 'slim';
+              if (skinInfo?.url) {
+                const imgRes = await fetch(skinInfo.url, { headers });
+                if (imgRes.ok) skinPng = Buffer.from(await imgRes.arrayBuffer());
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+
+    // 2. Fallback mirror if Mojang endpoint returned 404 or rate-limited
+    if (!skinPng) {
+      const fallbackRes = await fetch(`https://minotar.net/skin/${encodeURIComponent(clean)}`, { headers });
+      if (fallbackRes.ok) {
+        const buf = Buffer.from(await fallbackRes.arrayBuffer());
+        if (buf.length > 32 && buf[0] === 0x89 && buf[1] === 0x50) {
+          skinPng = buf;
+        }
+      }
+    }
+
+    if (!skinPng || skinPng[0] !== 0x89 || skinPng[1] !== 0x50) {
+      throw new Error(`No Minecraft skin found for "${clean}". Check the spelling or upload a .PNG.`);
+    }
+
+    const skinsDir = path.join(getManiaDataRoot(), 'skins');
+    fs.mkdirSync(skinsDir, { recursive: true });
+    const destPath = path.join(skinsDir, `${clean.toLowerCase()}.png`);
+    fs.writeFileSync(destPath, skinPng);
+
+    const st = store.getState();
+    const activeAcc = (st.accounts || []).find((a) => a.id === st.activeAccountId);
+    if (activeAcc) {
+      store.updateAccount(activeAcc.id, {
+        customSkinPath: destPath,
+        skinPreset: model === 'slim' ? 'alex' : 'steve'
+      });
+    }
+    const nextState = store.getState();
+    const updatedAcc = (nextState.accounts || []).find((a) => a.id === nextState.activeAccountId);
+    syncProfileToMiniaCsl(updatedAcc, nextState.clientFeatures, nextState.market?.unlockedItems || []);
+    return { username: clean, path: destPath, state: nextState };
+  });
+  let msaDeviceAbort = null;
   ipcMain.handle('accounts:signInMicrosoft', async () => {
     const authResult = await signInWithMicrosoft(mainWindow);
     store.upsertMicrosoftAccount(authResult);
-    return store.getState();
+    const next = store.getState();
+    const acc = (next.accounts || []).find((a) => a.id === next.activeAccountId);
+    syncProfileToMiniaCsl(acc, next.clientFeatures, next.market?.unlockedItems || []);
+    return next;
+  });
+  ipcMain.handle('accounts:signInMicrosoftDevice', async () => {
+    msaDeviceAbort?.abort();
+    msaDeviceAbort = new AbortController();
+    try {
+      const authResult = await signInWithMicrosoftDeviceFlow((dev) => {
+        try { clipboard.writeText(dev.userCode); } catch {}
+        sendToUI('msa:deviceCode', dev);
+        shell.openExternal(dev.directUri).catch(() => {});
+      }, msaDeviceAbort.signal);
+      store.upsertMicrosoftAccount(authResult);
+      const next = store.getState();
+      const acc = (next.accounts || []).find((a) => a.id === next.activeAccountId);
+      syncProfileToMiniaCsl(acc, next.clientFeatures, next.market?.unlockedItems || []);
+      sendToUI('msa:deviceCode', null);
+      return next;
+    } catch (err) {
+      sendToUI('msa:deviceCode', null);
+      throw err;
+    }
+  });
+  ipcMain.handle('accounts:cancelMicrosoftDevice', () => {
+    msaDeviceAbort?.abort();
+    msaDeviceAbort = null;
+    sendToUI('msa:deviceCode', null);
+    return true;
   });
   ipcMain.handle('accounts:refreshMicrosoft', async (_, id) => {
     const acc = store.getState().accounts.find((a) => a.id === id && a.type === 'microsoft');
@@ -328,21 +551,37 @@ function registerIpcHandlers() {
         }
       }
 
-      // Guard against known 26.x startup crashers (feather_legacy + OneConfig getWindow() NPE)
+      // Guard against known 26.x startup crashers, unwanted SimpleTextChat HUD, and duplicate mod JARs
       const modsFolder = path.join(instanceDir, 'mods');
       if (fs.existsSync(modsFolder)) {
         for (const f of fs.readdirSync(modsFolder)) {
-          if (/^(feather_legacy|OneConfig|polysprint|polycompose)-.*\.jar$/i.test(f)) {
+          if (/^(feather_legacy|OneConfig|polysprint|polycompose|SimpleTextChat)-.*\.jar$/i.test(f)) {
             const p = path.join(modsFolder, f);
             try {
               fs.renameSync(p, `${p}.disabled`);
-              appendLog(`[MINIA Guard] Disabled incompatible mod ${f} (prevents window-init crash)`);
+              appendLog(`[MINIA Guard] Disabled ${f}`);
             } catch {
               // ignore
             }
           }
         }
+        const dupes = deduplicateModsFolder(modsFolder);
+        if (dupes.length) {
+          appendLog(`[MINIA Guard] Removed ${dupes.length} duplicate older mod(s): ${dupes.join(', ')}`);
+        }
       }
+
+      // Auto-tune singleplayer/world FPS + Sodium + sleek Clean BetterHUD preset
+      if (profile.fpsOptimized !== false) {
+        const optPath = path.join(instanceDir, 'options.txt');
+        const curOpts = fs.existsSync(optPath) ? fs.readFileSync(optPath, 'utf8') : '';
+        if (!curOpts || /simulationDistance:(?:[6-9]|\d{2})|renderDistance:(?:1[2-9]|[2-9]\d)/.test(curOpts)) {
+          applyOptionsTxtOptimization(instanceDir, 'competitive');
+          appendLog('[MINIA FPS] Tuned options.txt (Render=10, Simulation=5, Shadows=OFF) for smooth world FPS.');
+        }
+        syncSodiumOptions(instanceDir);
+      }
+      syncCleanHudConfig(instanceDir, state.clientFeatures);
 
       // Keep any enabled MINIA Dark UI & PvP pack synced with latest textures
       const pvpStat = getPvpPackStatus(instanceDir);
@@ -352,15 +591,19 @@ function registerIpcHandlers() {
         }
       }
 
-      // Apply local custom PNG or preset skin into resourcepacks so it renders in-world!
+      // Apply local custom PNG or preset skin into resourcepacks so it renders in-world,
+      // AND sync Skin + Cloak to MINIA CustomSkinAPI + CustomSkinLoader for multiplayer visibility!
       const skinSync = syncAccountSkinPack({ account, instanceDir });
       if (skinSync.applied) {
         appendLog(`[MINIA Skin] Synced in-world skin pack (${skinSync.source}) -> ${skinSync.filename}`);
       }
+      await syncProfileToMiniaCsl(account, state.clientFeatures, state.market?.unlockedItems || []);
+      await ensureCustomSkinLoaderMod(instanceDir, profile, appendLog);
 
       const handleProcessExit = ({ code, signal, durationMin }) => {
         activeGameProcess = null;
         activeGameProfileId = null;
+        sendPresenceHeartbeat('browsing');
         discordRpc.setActivity({
           details: 'In MINIA Launcher',
           state: 'Browsing Mods, 3D Wardrobe & Market'
@@ -437,6 +680,7 @@ function registerIpcHandlers() {
 
       activeGameProcess = child;
       activeGameProfileId = profile.id;
+      sendPresenceHeartbeat('playing', { server: payload.quickPlayServer?.address || '' });
       discordRpc.setActivity({
         details: `Minecraft ${profile.version} (${isRustEdition ? 'MINIA Rust' : profile.loader || 'Vanilla'})`,
         state: payload.quickPlayServer
@@ -685,9 +929,54 @@ function registerIpcHandlers() {
   });
 
   // MINIA Market & Cosmetics
+  const publicApiBase = PUBLIC_API_BASE;
   ipcMain.handle('market:catalog', () => MARKET_ITEMS);
   ipcMain.handle('market:purchaseCoins', (_, itemId) => store.purchaseMarketItemWithCoins(itemId));
   ipcMain.handle('market:redeemCode', (_, code) => store.redeemMarketOrderCode(code));
+  ipcMain.handle('market:claimGifts', async (_, username) => {
+    const activeAcc = store.getState().accounts.find((a) => a.id === store.getState().activeAccountId);
+    const ign = String(username || activeAcc?.username || '').trim();
+    if (!ign) throw new Error('Select a Minecraft account first.');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch(`${publicApiBase}/api/public/gifts?ign=${encodeURIComponent(ign)}`, {
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error(`Server returned HTTP ${res.status}`);
+      const data = await res.json();
+      const gifts = Array.isArray(data.gifts) ? data.gifts : [];
+      const claimed = [];
+      for (const g of gifts) {
+        if (!g?.key) continue;
+        try {
+          const out = store.redeemMarketOrderCode(g.key);
+          claimed.push({ name: out.item?.name || 'Gift', bonusCoins: out.bonusCoins, note: g.note || '' });
+        } catch {
+          // Already redeemed or invalid key -> skip cleanly
+        }
+      }
+      return { claimed, checked: gifts.length, state: store.getState() };
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+  ipcMain.handle('announcements:fetch', async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    try {
+      const res = await fetch(`${publicApiBase}/api/public/announcements`, {
+        signal: controller.signal
+      });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data.announcements) ? data.announcements : [];
+    } catch {
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  });
   ipcMain.handle('shell:openExternal', (_, url) => {
     if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
       shell.openExternal(url);
@@ -721,6 +1010,35 @@ function registerIpcHandlers() {
       clientId: s.discordClientId || process.env.MINIA_DISCORD_CLIENT_ID || ''
     });
   });
+
+  // Auto-Updater
+  let cachedUpdateInfo = null;
+  ipcMain.handle('updater:check', async () => {
+    sendToUI('updater:status', { state: 'checking' });
+    const info = await checkForLauncherUpdate({
+      currentVersion: app.getVersion(),
+      publicApiBase: PUBLIC_API_BASE
+    });
+    cachedUpdateInfo = info;
+    sendToUI('updater:status', info.updateAvailable ? { state: 'available', ...info } : { state: 'up-to-date', ...info });
+    return info;
+  });
+
+  ipcMain.handle('updater:install', async () => {
+    const info = cachedUpdateInfo?.updateAvailable
+      ? cachedUpdateInfo
+      : await checkForLauncherUpdate({ currentVersion: app.getVersion(), publicApiBase: PUBLIC_API_BASE });
+    if (!info?.updateAvailable || !info.downloadUrl) {
+      throw new Error('You are already running the latest version.');
+    }
+    const res = await downloadAndLaunchUpdate({
+      downloadUrl: info.downloadUrl,
+      latestVersion: info.latestVersion,
+      onProgress: (p) => sendToUI('updater:status', { state: p.stage, percent: p.percent, ...info })
+    });
+    setTimeout(() => app.quit(), 450);
+    return res;
+  });
 }
 
 app.whenReady().then(async () => {
@@ -735,6 +1053,25 @@ app.whenReady().then(async () => {
   cachedRuntimes = await detectJavaRuntimes(path.join(dataRoot, 'runtimes'));
   registerIpcHandlers();
   createWindow();
+  sendPresenceHeartbeat('browsing');
+  heartbeatTimer = setInterval(() => {
+    sendPresenceHeartbeat(activeGameProcess ? 'playing' : 'browsing');
+  }, 45000);
+  if (process.env.MANIA_SMOKE_TEST !== '1') {
+    setTimeout(async () => {
+      try {
+        const info = await checkForLauncherUpdate({
+          currentVersion: app.getVersion(),
+          publicApiBase: PUBLIC_API_BASE
+        });
+        if (info?.updateAvailable) {
+          sendToUI('updater:status', { state: 'available', ...info });
+        }
+      } catch {
+        // Silent fallback if offline
+      }
+    }, 3500);
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -742,5 +1079,9 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
   if (process.platform !== 'darwin') app.quit();
 });

@@ -1,10 +1,12 @@
-const { BrowserWindow } = require('electron');
+const { BrowserWindow, shell } = require('electron');
 const https = require('https');
 
 // Official public Minecraft Launcher desktop OAuth client ID (Live / Xbox Live)
 const MSA_CLIENT_ID = '00000000402b5328';
 const MSA_REDIRECT_URI = 'https://login.live.com/oauth20_desktop.srf';
 const MSA_SCOPE = 'service::user.auth.xboxlive.com::MBI_SSL';
+const DESKTOP_CHROME_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
 
 function formatUuid(rawHex) {
   const clean = String(rawHex || '').replace(/-/g, '').trim();
@@ -23,6 +25,7 @@ function requestJson(urlStr, { method = 'GET', headers = {}, body = null } = {})
         method,
         headers: {
           Accept: 'application/json',
+          'User-Agent': DESKTOP_CHROME_UA,
           ...headers
         }
       },
@@ -76,8 +79,8 @@ function openMicrosoftOAuthPopup(parentWindow) {
       }).toString();
 
     const win = new BrowserWindow({
-      width: 520,
-      height: 680,
+      width: 540,
+      height: 700,
       parent: parentWindow && !parentWindow.isDestroyed() ? parentWindow : undefined,
       modal: Boolean(parentWindow && !parentWindow.isDestroyed()),
       title: 'Sign in with Microsoft — MINIA Launcher',
@@ -88,6 +91,16 @@ function openMicrosoftOAuthPopup(parentWindow) {
         contextIsolation: true,
         partition: `msa-login-${Date.now()}`
       }
+    });
+
+    win.webContents.setUserAgent(DESKTOP_CHROME_UA);
+
+    // Keep auth popups inside the same login window instead of spawning dead popups
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (url && /^https?:\/\//i.test(url)) {
+        win.loadURL(url).catch(() => {});
+      }
+      return { action: 'deny' };
     });
 
     let settled = false;
@@ -109,9 +122,10 @@ function openMicrosoftOAuthPopup(parentWindow) {
     const inspectUrl = (targetUrl) => {
       if (!targetUrl || !targetUrl.startsWith(MSA_REDIRECT_URI)) return false;
       const u = new URL(targetUrl);
-      const code = u.searchParams.get('code');
-      const error = u.searchParams.get('error');
-      const desc = u.searchParams.get('error_description');
+      const hashParams = new URLSearchParams(String(u.hash || '').replace(/^#/, ''));
+      const code = u.searchParams.get('code') || hashParams.get('code');
+      const error = u.searchParams.get('error') || hashParams.get('error');
+      const desc = u.searchParams.get('error_description') || hashParams.get('error_description');
       if (error) {
         finishError(new Error(desc || `Microsoft login failed (${error}).`));
         return true;
@@ -132,15 +146,18 @@ function openMicrosoftOAuthPopup(parentWindow) {
     win.webContents.on('did-navigate', (_, url) => {
       inspectUrl(url);
     });
+    win.webContents.on('did-navigate-in-page', (_, url) => {
+      inspectUrl(url);
+    });
 
     win.on('closed', () => {
       if (!settled) {
         settled = true;
-        reject(new Error('Microsoft sign-in window was closed before completing login.'));
+        reject(new Error('Microsoft sign-in window closed. Try "Sign in via Browser Code" if popup is blocked.'));
       }
     });
 
-    win.loadURL(authUrl).catch((err) => finishError(err));
+    win.loadURL(authUrl, { userAgent: DESKTOP_CHROME_UA }).catch((err) => finishError(err));
   });
 }
 
@@ -149,8 +166,7 @@ async function exchangeCodeForLiveToken(code) {
     client_id: MSA_CLIENT_ID,
     code,
     grant_type: 'authorization_code',
-    redirect_uri: MSA_REDIRECT_URI,
-    scope: MSA_SCOPE
+    redirect_uri: MSA_REDIRECT_URI
   }).toString();
 
   return await requestJson('https://login.live.com/oauth20_token.srf', {
@@ -181,26 +197,124 @@ async function refreshLiveToken(refreshToken) {
   });
 }
 
+async function startMicrosoftDeviceCode() {
+  const form = new URLSearchParams({
+    client_id: MSA_CLIENT_ID,
+    scope: MSA_SCOPE,
+    response_type: 'device_code'
+  }).toString();
+
+  const data = await requestJson('https://login.live.com/oauth20_connect.srf', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Content-Length': Buffer.byteLength(form)
+    },
+    body: form
+  });
+
+  if (!data?.device_code || !data?.user_code) {
+    throw new Error('Could not initialize Microsoft device login code.');
+  }
+  const verificationUri = data.verification_uri || 'https://www.microsoft.com/link';
+  const directUri = `${verificationUri}?otc=${encodeURIComponent(data.user_code)}`;
+  return {
+    deviceCode: data.device_code,
+    userCode: data.user_code,
+    verificationUri,
+    directUri,
+    intervalSec: Math.max(3, Number(data.interval || 5)),
+    expiresInSec: Number(data.expires_in || 900)
+  };
+}
+
+async function pollMicrosoftDeviceCode(deviceCode, intervalSec = 5, expiresInSec = 300, signal) {
+  const deadline = Date.now() + Math.min(expiresInSec, 600) * 1000;
+  let waitMs = Math.max(3, intervalSec) * 1000;
+
+  while (Date.now() < deadline) {
+    if (signal?.aborted) {
+      throw new Error('Microsoft browser sign-in cancelled.');
+    }
+    await new Promise((r) => setTimeout(r, waitMs));
+    if (signal?.aborted) {
+      throw new Error('Microsoft browser sign-in cancelled.');
+    }
+
+    const form = new URLSearchParams({
+      client_id: MSA_CLIENT_ID,
+      grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+      device_code: deviceCode
+    }).toString();
+
+    try {
+      const liveToken = await requestJson('https://login.live.com/oauth20_token.srf', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Content-Length': Buffer.byteLength(form)
+        },
+        body: form
+      });
+      return await completeMinecraftAuthChain(liveToken);
+    } catch (err) {
+      const code = err?.payload?.error || '';
+      if (code === 'authorization_pending') {
+        continue;
+      }
+      if (code === 'slow_down') {
+        waitMs += 3000;
+        continue;
+      }
+      if (code === 'expired_token') {
+        throw new Error('Microsoft sign-in code expired. Click "Browser Code Sign-In" to get a fresh code.');
+      }
+      if (code === 'authorization_declined') {
+        throw new Error('Microsoft sign-in was cancelled in your browser.');
+      }
+      throw err;
+    }
+  }
+  throw new Error('Timed out waiting for Microsoft browser sign-in.');
+}
+
 async function completeMinecraftAuthChain(liveTokenData) {
   const liveAccessToken = liveTokenData.access_token;
   if (!liveAccessToken) {
     throw new Error('Failed to obtain Microsoft Live access token.');
   }
 
-  // 1. Authenticate with Xbox Live
-  const xbl = await requestJson('https://user.auth.xboxlive.com/user/authenticate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      Properties: {
-        AuthMethod: 'RPS',
-        SiteName: 'user.auth.xboxlive.com',
-        RpsTicket: liveAccessToken
-      },
-      RelyingParty: 'http://auth.xboxlive.com',
-      TokenType: 'JWT'
-    })
-  });
+  // 1. Authenticate with Xbox Live (try raw token first, then `t=` prefix if needed)
+  let xbl;
+  try {
+    xbl = await requestJson('https://user.auth.xboxlive.com/user/authenticate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        Properties: {
+          AuthMethod: 'RPS',
+          SiteName: 'user.auth.xboxlive.com',
+          RpsTicket: liveAccessToken
+        },
+        RelyingParty: 'http://auth.xboxlive.com',
+        TokenType: 'JWT'
+      })
+    });
+  } catch {
+    xbl = await requestJson('https://user.auth.xboxlive.com/user/authenticate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        Properties: {
+          AuthMethod: 'RPS',
+          SiteName: 'user.auth.xboxlive.com',
+          RpsTicket: `t=${liveAccessToken}`
+        },
+        RelyingParty: 'http://auth.xboxlive.com',
+        TokenType: 'JWT'
+      })
+    });
+  }
 
   const xblToken = xbl?.Token;
   const uhs = xbl?.DisplayClaims?.xui?.[0]?.uhs;
@@ -226,10 +340,10 @@ async function completeMinecraftAuthChain(liveTokenData) {
   } catch (err) {
     const xerr = err?.payload?.XErr;
     if (xerr === 2148916233) {
-      throw new Error('This Microsoft account does not have an Xbox profile yet. Sign into xbox.com once to create one.');
+      throw new Error('This Microsoft account has no Xbox profile yet. Sign into xbox.com once in your browser.');
     }
     if (xerr === 2148916238) {
-      throw new Error('Child account restriction: ask a family organizer to approve Xbox Live access.');
+      throw new Error('Child/Teen account restriction: ask a family organizer to enable Xbox multiplayer access.');
     }
     if (xerr === 2148916235) {
       throw new Error('Xbox Live is unavailable in your account region.');
@@ -269,7 +383,7 @@ async function completeMinecraftAuthChain(liveTokenData) {
   } catch (err) {
     if (err.statusCode === 404) {
       throw new Error(
-        'This Microsoft account does not own Minecraft: Java Edition (or Game Pass Java profile has not been initialized yet).'
+        'This Microsoft account does not own Minecraft: Java Edition (or Xbox Game Pass Java profile has not been initialized on minecraft.net yet).'
       );
     }
     throw err;
@@ -299,6 +413,16 @@ async function signInWithMicrosoft(parentWindow) {
   return await completeMinecraftAuthChain(liveTokenData);
 }
 
+async function signInWithMicrosoftDeviceFlow(onCodeReady, signal) {
+  const dev = await startMicrosoftDeviceCode();
+  if (typeof onCodeReady === 'function') {
+    onCodeReady(dev);
+  } else {
+    shell.openExternal(dev.directUri).catch(() => {});
+  }
+  return await pollMicrosoftDeviceCode(dev.deviceCode, dev.intervalSec, dev.expiresInSec, signal);
+}
+
 async function refreshMicrosoftSession(refreshToken) {
   if (!refreshToken) {
     throw new Error('No Microsoft refresh token saved. Please sign in again.');
@@ -312,6 +436,8 @@ async function refreshMicrosoftSession(refreshToken) {
 
 module.exports = {
   signInWithMicrosoft,
+  signInWithMicrosoftDeviceFlow,
+  startMicrosoftDeviceCode,
   refreshMicrosoftSession,
   formatUuid
 };

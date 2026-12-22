@@ -123,17 +123,23 @@ function buildCapeDataUrl(cloakId) {
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, 64, 32);
 
-  // Cape front (1,1,10,16) + back (12,1,10,16)
+  // Cape front (1,1,10,16) + back (12,1,10,16) with smooth shaded gradient & V-chevron emblem
   for (const ox of [1, 12]) {
+    const grad = ctx.createLinearGradient(0, 1, 0, 17);
+    grad.addColorStop(0, pal.border);
+    grad.addColorStop(0.55, pal.bg);
+    grad.addColorStop(1, '#040812');
     ctx.fillStyle = pal.border;
     ctx.fillRect(ox, 1, 10, 16);
-    ctx.fillStyle = pal.bg;
+    ctx.fillStyle = grad;
     ctx.fillRect(ox + 1, 2, 8, 14);
-    // Diamond/prism emblem
     ctx.fillStyle = pal.emblem;
-    ctx.fillRect(ox + 4, 5, 2, 2);
-    ctx.fillRect(ox + 3, 7, 4, 3);
-    ctx.fillRect(ox + 4, 10, 2, 2);
+    ctx.fillRect(ox + 2, 5, 1, 1); ctx.fillRect(ox + 7, 5, 1, 1);
+    ctx.fillRect(ox + 3, 6, 1, 1); ctx.fillRect(ox + 6, 6, 1, 1);
+    ctx.fillRect(ox + 4, 7, 2, 1);
+    ctx.fillRect(ox + 4, 10, 2, 1);
+    ctx.fillStyle = pal.border;
+    ctx.fillRect(ox + 2, 14, 6, 1);
   }
   return c.toDataURL('image/png');
 }

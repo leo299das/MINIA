@@ -134,9 +134,9 @@ function applyOptionsTxtOptimization(instanceDir, level = 'competitive') {
   const presets = {
     ultra: {
       renderDistance: '8',
-      simulationDistance: '5',
+      simulationDistance: '4',
       graphicsMode: '0',
-      ao: '0',
+      ao: 'false',
       particles: '2',
       clouds: 'false',
       enableVsync: 'false',
@@ -144,14 +144,14 @@ function applyOptionsTxtOptimization(instanceDir, level = 'competitive') {
       entityShadows: 'false',
       mipmapLevels: '1',
       biomeBlendRadius: '0',
-      entityDistanceScaling: '0.75',
+      entityDistanceScaling: '0.65',
       fancyGraphics: 'false'
     },
     competitive: {
       renderDistance: '10',
-      simulationDistance: '6',
+      simulationDistance: '5',
       graphicsMode: '0',
-      ao: '1',
+      ao: 'true',
       particles: '1',
       clouds: 'false',
       enableVsync: 'false',
@@ -159,7 +159,7 @@ function applyOptionsTxtOptimization(instanceDir, level = 'competitive') {
       entityShadows: 'false',
       mipmapLevels: '2',
       biomeBlendRadius: '1',
-      entityDistanceScaling: '1.0',
+      entityDistanceScaling: '0.8',
       fancyGraphics: 'false'
     }
   };
@@ -217,11 +217,129 @@ function getOptimizationStatus(instanceDir) {
   };
 }
 
+function deduplicateModsFolder(modsDir) {
+  if (!modsDir || !fs.existsSync(modsDir)) return [];
+  const jars = fs.readdirSync(modsDir).filter((f) => f.toLowerCase().endsWith('.jar'));
+  const groups = new Map();
+
+  const normalizeKey = (filename) =>
+    filename
+      .replace(/\.jar$/i, '')
+      .replace(/([-_+](fabric|mc|forge|neoforge|quilt|all|universal|v?\d+\.\d+).*)$/i, '')
+      .toLowerCase();
+
+  for (const file of jars) {
+    const key = normalizeKey(file);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(file);
+  }
+
+  const disabled = [];
+  for (const [, files] of groups.entries()) {
+    if (files.length <= 1) continue;
+    // Keep highest version via natural numeric sort descending
+    files.sort((a, b) => b.localeCompare(a, undefined, { numeric: true, sensitivity: 'base' }));
+    for (let i = 1; i < files.length; i++) {
+      const src = path.join(modsDir, files[i]);
+      const dst = `${src}.disabled`;
+      try {
+        if (fs.existsSync(dst)) fs.unlinkSync(dst);
+        fs.renameSync(src, dst);
+        disabled.push(files[i]);
+      } catch {
+        // Ignore locked jar while Minecraft is still open
+      }
+    }
+  }
+  return disabled;
+}
+
+function syncSodiumOptions(instanceDir) {
+  const cfgDir = path.join(instanceDir, 'config');
+  fs.mkdirSync(cfgDir, { recursive: true });
+  const sodiumPath = path.join(cfgDir, 'sodium-options.json');
+  let cur = {};
+  if (fs.existsSync(sodiumPath)) {
+    try {
+      cur = JSON.parse(fs.readFileSync(sodiumPath, 'utf8'));
+    } catch {
+      cur = {};
+    }
+  }
+  const merged = {
+    ...cur,
+    quality: {
+      ...(cur.quality || {}),
+      weather_quality: 'FAST',
+      leaves_quality: 'FAST',
+      enable_vignette: false
+    },
+    performance: {
+      ...(cur.performance || {}),
+      chunk_builder_threads: 3,
+      chunk_build_defer_mode: 'ALWAYS',
+      animate_only_visible_textures: true,
+      use_entity_culling: true,
+      use_fog_occlusion: true,
+      use_block_face_culling: true,
+      use_no_error_g_l_context: true
+    }
+  };
+  fs.writeFileSync(sodiumPath, JSON.stringify(merged, null, 2), 'utf8');
+  return sodiumPath;
+}
+
+function syncCleanHudConfig(instanceDir, clientFeatures = {}) {
+  const cfgDir = path.join(instanceDir, 'config');
+  fs.mkdirSync(cfgDir, { recursive: true });
+  const hudPath = path.join(cfgDir, 'betterhud.properties');
+  const showFps = clientFeatures.hudFps !== false;
+  const showPing = clientFeatures.hudPing !== false;
+  const showCoords = clientFeatures.hudCoords !== false;
+
+  // Sleek translucent dark glass (#80060A12 -> -2147087854) + crisp Emerald (#34D399 -> -13315175) & Ice (#E2E8F0 -> -1906448)
+  const bg = '-2147087854';
+  const emerald = '-13315175';
+  const crispWhite = '-1906448';
+
+  const lines = [
+    '# MINIA Clean PvP HUD Preset',
+    `FPS.Enabled=${showFps}`,
+    'FPS.Orientation=top-left',
+    'FPS.Scale=0.85',
+    `FPS.Text\\ Color=${emerald}`,
+    `FPS.Background\\ Color=${bg}`,
+    'FPS.Custom\\ Position=false',
+    `Ping.Enabled=${showPing}`,
+    'Ping.Orientation=top-left',
+    'Ping.Scale=0.85',
+    `Ping.Text\\ Color=${crispWhite}`,
+    `Ping.Background\\ Color=${bg}`,
+    'Ping.Custom\\ Position=false',
+    `Coordinates.Enabled=${showCoords}`,
+    'Coordinates.Orientation=top-left',
+    'Coordinates.Scale=0.85',
+    'Coordinates.Decimal=false',
+    `Coordinates.Text\\ Color=${crispWhite}`,
+    `Coordinates.Background\\ Color=${bg}`,
+    'Coordinates.Custom\\ Position=false',
+    'Biome.Enabled=false',
+    'Facing.Enabled=false',
+    'Momentum.Enabled=false',
+    'Time.Enabled=false'
+  ];
+  fs.writeFileSync(hudPath, lines.join('\n') + '\n', 'utf8');
+  return hudPath;
+}
+
 module.exports = {
   FPS_BOOST_MODS,
   JVM_PRESETS,
   buildJvmFlags,
   applyOptionsTxtOptimization,
   restoreOptionsTxtBackup,
-  getOptimizationStatus
+  getOptimizationStatus,
+  deduplicateModsFolder,
+  syncSodiumOptions,
+  syncCleanHudConfig
 };
