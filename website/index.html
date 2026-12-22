@@ -16,730 +16,790 @@
   <body>
     <canvas id="bg-canvas"></canvas>
 
-    <div class="page-wrap">
-      <!-- Navbar -->
-      <nav class="navbar">
-        <div class="nav-inner">
-          <a href="#" class="brand">
-            <img src="./assets/icon.png?v=2" alt="MINIA Launcher" width="36" height="36" style="border-radius: 8px; object-fit: contain" />
-            <span>MINIA <span style="color: var(--accent-bright)">× MINEMC</span></span>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MINIA Launcher × Mine MC Official — High-FPS Client, Server Ranks &amp; Market</title>
+  <link rel="icon" type="image/png" href="./assets/icon.png?v=2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+
+<body>
+  <canvas id="bg-canvas"></canvas>
+
+  <div class="page-wrap">
+    <!-- Navbar -->
+    <nav class="navbar">
+      <div class="nav-inner">
+        <a href="#" class="brand">
+          <img src="./assets/icon.png?v=2" alt="MINIA Launcher" width="36" height="36"
+            style="border-radius: 8px; object-fit: contain" />
+          <span>MINIA <span style="color: var(--accent-bright)">× MINEMC</span></span>
+        </a>
+
+        <div class="nav-links">
+          <a href="#hero">Home</a>
+          <a href="#downloads">Downloads</a>
+          <a href="#ranks">Ranks</a>
+          <a href="#market">Market</a>
+          <a href="#reviews">Reviews</a>
+          <a href="#donate">Donate</a>
+          <a href="#community">Community</a>
+        </div>
+
+        <div class="nav-actions">
+          <a href="https://discord.gg/jHCTJnjBM9" target="_blank" rel="noopener noreferrer" class="btn-secondary"
+            style="padding: 8px 13px; font-size: 12.5px; border-color: rgba(88, 101, 242, 0.55); color: #c7d2fe">
+            Discord
           </a>
-
-          <div class="nav-links">
-            <a href="#hero">Home</a>
-            <a href="#downloads">Downloads</a>
-            <a href="#ranks">Ranks</a>
-            <a href="#market">Market</a>
-            <a href="#reviews">Reviews</a>
-            <a href="#donate">Donate</a>
-            <a href="#community">Community</a>
-          </div>
-
-          <div class="nav-actions">
-            <a
-              href="https://discord.gg/jHCTJnjBM9"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn-secondary"
-              style="padding: 8px 13px; font-size: 12.5px; border-color: rgba(88, 101, 242, 0.55); color: #c7d2fe"
-            >
-              Discord
-            </a>
-            <button type="button" id="open-cart-btn" class="btn-gold">
-              🛒 <span class="cart-label-desktop">Cart </span>(<span id="cart-count">0</span>)
-            </button>
-            <a href="#downloads" class="btn-primary nav-download-desktop" style="padding: 9px 15px; font-size: 13px">
-              Download
-            </a>
-          </div>
+          <button type="button" id="open-cart-btn" class="btn-gold">
+            🛒 <span class="cart-label-desktop">Cart </span>(<span id="cart-count">0</span>)
+          </button>
+          <a href="#downloads" class="btn-primary nav-download-desktop" style="padding: 9px 15px; font-size: 13px">
+            Download
+          </a>
         </div>
-      </nav>
-
-      <!-- Live Owner Announcements Strip -->
-      <div class="announcement-bar" id="live-announcements" style="display: none">
-        <div class="announcement-inner" id="announcement-content"></div>
       </div>
+    </nav>
 
-      <!-- Unified Hero: MINIA Launcher + Mine MC SMP -->
-      <section class="hero" id="hero">
-        <div class="container hero-grid">
-          <div>
-            <span class="pill">Official Hub • MINIA Client v1.0 + Mine MC Crossplay SMP</span>
-            <h1>
-              Play <span>Mine MC</span> with <span>MINIA Launcher</span>
-            </h1>
-            <p class="hero-sub">
-              Official launcher &amp; SMP hub for <strong>MINIA Launcher</strong> &amp; <strong>Mine MC Network</strong>.
-              Grab our FPS-boosted PC client with multiplayer skin/cape sync, browse custom server ranks, or join <strong>play.minemc.sbs</strong> cleanly in 1 click.
-            </p>
-
-            <div class="cta-row">
-              <a href="#downloads" class="btn-primary">
-                Download Launcher ↓
-              </a>
-              <a href="#ranks" class="btn-gold" style="padding: 12px 18px; font-size: 13.5px">
-                Explore Ranks &amp; Store →
-              </a>
-            </div>
-
-            <!-- Java + Bedrock + Backup IP Boxes from minemc.netlify.app -->
-            <div class="ip-strip">
-              <div class="ip-box" data-copy-ip="play.minemc.sbs">
-                <div>
-                  <div style="font-size: 10.5px; font-weight: 800; color: #38bdf8; text-transform: uppercase">Java Edition (PC)</div>
-                  <div class="font-mono" style="font-weight: 800; font-size: 14px; color: #fff">play.minemc.sbs</div>
-                </div>
-                <span class="cmd-pill">Copy</span>
-              </div>
-
-              <div class="ip-box bedrock" data-copy-ip="play.minemc.sbs">
-                <div>
-                  <div style="font-size: 10.5px; font-weight: 800; color: #fbbf24; text-transform: uppercase">Bedrock / PE</div>
-                  <div class="font-mono" style="font-weight: 800; font-size: 13.5px; color: #fff">
-                    play.minemc.sbs <span style="color: #fbbf24; font-size: 11px">:25548</span>
-                  </div>
-                </div>
-                <span class="cmd-pill">Copy</span>
-              </div>
-
-              <div class="ip-box" data-copy-ip="play.craftsmp.fun">
-                <div>
-                  <div style="font-size: 10.5px; font-weight: 800; color: var(--muted); text-transform: uppercase">Backup IP</div>
-                  <div class="font-mono" style="font-weight: 800; font-size: 14px; color: #7dd3fc">play.craftsmp.fun</div>
-                </div>
-                <span class="cmd-pill">Copy</span>
-              </div>
-            </div>
-
-            <div class="hero-stats">
-              <div class="stat-chip">
-                <strong>20 TPS</strong>
-                <span>Lag-Free Health</span>
-              </div>
-              <div class="stat-chip">
-                <strong>7 Rank Tiers</strong>
-                <span>VIP → DOOM GOD</span>
-              </div>
-              <div class="stat-chip">
-                <strong>Java + Rust</strong>
-                <span>Custom Skin &amp; Cape Sync</span>
-              </div>
-              <div class="stat-chip">
-                <strong id="hero-player-count">Online 24/7</strong>
-                <span>Java &amp; Bedrock Crossplay</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Interactive Feature Preview Widget -->
-          <div class="preview-shell">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px">
-              <div style="display: flex; align-items: center; gap: 10px">
-                <img src="./assets/icon.png?v=2" alt="MINIA Logo" width="42" height="42" style="border-radius: 10px; object-fit: contain" />
-                <div>
-                  <strong style="font-size: 14.5px; color: #fff">MINIA Desktop Client</strong>
-                  <div style="font-size: 11px; color: var(--muted)">Interactive Feature Preview</div>
-                </div>
-              </div>
-              <span class="pill" style="font-size: 11px">Windows 10 / 11 x64</span>
-            </div>
-
-            <div class="preview-tabs" id="preview-tabs">
-              <button type="button" class="preview-tab active" data-tab="wardrobe">Skins &amp; Nametag</button>
-              <button type="button" class="preview-tab" data-tab="capes">In-Game Capes</button>
-              <button type="button" class="preview-tab" data-tab="pvppack">PvP CleanPack</button>
-              <button type="button" class="preview-tab" data-tab="fps">Java + Rust FPS</button>
-            </div>
-
-            <div class="preview-stage" id="preview-stage"></div>
-
-            <div style="display: flex; gap: 10px; margin-bottom: 14px">
-              <a
-                href="./downloads/MINIA-Launcher-Setup-1.0.0.exe?v=1.0.7"
-                download="MINIA-Launcher-Setup-1.0.0.exe"
-                class="btn-primary"
-                style="flex: 1; padding: 11px 16px; font-size: 13.5px"
-              >
-                Download MINIA Setup (.exe)
-              </a>
-            </div>
-
-            <div class="download-meta">
-              <div>
-                <strong>Windows 10/11</strong>
-                <span>x64 Installer</span>
-              </div>
-              <div>
-                <strong>122.5 MB</strong>
-                <span>Setup Installer</span>
-              </div>
-              <div>
-                <strong>v1.0.0</strong>
-                <span>Auto Java 8/21/25</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Official Partners: MineMC Network + Avelix Cloud Paid Hosting -->
-      <section class="section" id="partner" style="padding: 20px 0 36px">
-        <div class="container">
-          <div class="grid-2">
-            <div class="card partner-banner">
-              <div class="partner-logo-wrap">
-                <img src="./assets/minemc-logo.png" alt="MineMC Logo" class="partner-logo" />
-                <div>
-                  <span class="pill" style="margin-bottom: 6px; border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc; background: rgba(56, 189, 248, 0.12)">
-                    Official SMP Network
-                  </span>
-                  <h2 style="font-size: 22px; line-height: 1.2">Mine MC SMP</h2>
-                  <p id="minemc-live-status" style="color: #cbd5e1; font-size: 13px; margin-top: 3px">
-                    Custom Ranks, Balanced Economy, 20 TPS &amp; Crossplay Java + Bedrock.
-                  </p>
-                </div>
-              </div>
-
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%">
-                <span class="ip-pill font-mono" style="flex: 1">play.minemc.sbs</span>
-                <button type="button" class="btn-primary" data-copy-ip="play.minemc.sbs" style="padding: 11px 16px; font-size: 13px">
-                  Copy IP
-                </button>
-                <a
-                  href="https://www.youtube.com/@MINEX299"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="btn-secondary"
-                  style="padding: 11px 14px; font-size: 13px; border-color: rgba(239, 68, 68, 0.5); color: #fca5a5"
-                >
-                  YouTube
-                </a>
-              </div>
-            </div>
-
-            <div
-              class="card partner-banner"
-              style="border-color: rgba(88, 101, 242, 0.5); background: linear-gradient(125deg, rgba(88, 101, 242, 0.18), rgba(15, 23, 42, 0.92))"
-            >
-              <div class="partner-logo-wrap">
-                <img
-                  src="./assets/avelix-logo.webp"
-                  alt="Avelix Cloud Logo"
-                  class="partner-logo"
-                  style="border-color: rgba(165, 180, 252, 0.5); image-rendering: auto; background: #05080f"
-                />
-                <div>
-                  <span class="pill" style="margin-bottom: 6px; border-color: rgba(165, 180, 252, 0.5); color: #c7d2fe; background: rgba(88, 101, 242, 0.18)">
-                    Official Hosting Partner
-                  </span>
-                  <h2 style="font-size: 22px; line-height: 1.2">Avelix Cloud</h2>
-                  <p style="color: #cbd5e1; font-size: 13px; margin-top: 3px">
-                    Paid Minecraft Server Hosting • High-TPS nodes &amp; instant plans at avelixcloud.com.
-                  </p>
-                </div>
-              </div>
-
-              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%">
-                <a
-                  href="https://www.avelixcloud.com/"
-                  target="_blank"
-                  rel="noopener"
-                  class="btn-primary"
-                  style="width: 100%; background: linear-gradient(135deg, #818cf8, #5865f2, #4338ca); color: #fff; box-shadow: 0 4px 0 #3730a3, 0 12px 26px -6px rgba(88, 101, 242, 0.5)"
-                >
-                  Visit avelixcloud.com &amp; Order Hosting →
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Mine MC Official Server Ranks Store (FamPay UPI Checkout Integrated) -->
-      <section class="section section-alt" id="ranks">
-        <div class="container">
-          <div class="section-header">
-            <span class="pill" style="margin-bottom: 10px; border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc">
-              Mine MC Server Store • 7 Custom Tiers
-            </span>
-            <h2>Mine MC Server Ranks</h2>
-            <p>
-              Power up your survival &amp; PvP gameplay on <strong class="font-mono">play.minemc.sbs</strong> — from <strong>VIP (₹100)</strong> to the ultimate <strong>DOOM GOD (₹2,000)</strong> rank. Pay cleanly via FamPay UPI.
-            </p>
-          </div>
-
-          <div class="rank-grid" id="ranks-grid"></div>
-        </div>
-      </section>
-
-      <!-- MINIA Launcher Cosmetics & PvP Market -->
-      <section class="section" id="market">
-        <div class="container">
-          <div class="section-header">
-            <span class="pill" style="margin-bottom: 10px">Official Launcher Storefront</span>
-            <h2>MINIA Cosmetics &amp; PvP Market</h2>
-            <p>
-              Real in-game capes synced across all MINIA Launcher players + competitive 16x PvP packs starting at ₹79. Pay instantly via FamPay UPI.
-            </p>
-          </div>
-
-          <div class="upi-banner">
-            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-              <span class="pill" style="background:rgba(251,191,36,0.16);border-color:rgba(251,191,36,0.5);color:#fde68a">
-                FamPay / UPI Instant Pay
-              </span>
-              <span style="font-size:13.5px;color:#e2e8f0">
-                Supports <strong>FamPay, GPay, PhonePe &amp; Paytm</strong> • Official UPI:
-                <code class="font-mono" style="color:#34d399;font-weight:800">hussaindarakshaan@fam</code>
-              </span>
-            </div>
-            <button type="button" class="btn-secondary" data-copy-upi="hussaindarakshaan@fam" style="padding:7px 14px;font-size:12.5px">
-              Copy UPI ID
-            </button>
-          </div>
-
-          <!-- Live Payment Verification Status Lookup -->
-          <div class="upi-banner" style="background:rgba(13,19,31,0.85);border-color:rgba(56,189,248,0.35);margin-bottom:22px">
-            <div style="font-size:13px;color:#cbd5e1">
-              <strong style="color:#7dd3fc">Already Paid via FamPay?</strong> Check if the Owner confirmed your order &amp; grab your unlock key:
-            </div>
-            <div style="display:flex;gap:8px;flex:1 1 280px;max-width:420px">
-              <input id="status-lookup-input" class="input-web font-mono" placeholder="Order ID (ORD-...) or IGN" maxlength="20" style="padding:8px 11px;font-size:12.5px" />
-              <button type="button" id="status-lookup-btn" class="btn-secondary" style="padding:8px 14px;font-size:12.5px;white-space:nowrap">
-                Check Status
-              </button>
-            </div>
-            <div id="status-lookup-result" style="width:100%;display:none;font-size:12.5px;padding-top:6px"></div>
-          </div>
-
-          <div class="market-toolbar">
-            <div class="segmented" id="market-filters">
-              <button type="button" class="seg-btn active" data-cat="all">All Products</button>
-              <button type="button" class="seg-btn" data-cat="cloak">Cloaks &amp; Wings</button>
-              <button type="button" class="seg-btn" data-cat="hat">Crowns</button>
-              <button type="button" class="seg-btn" data-cat="pack">PvP Texture Packs</button>
-              <button type="button" class="seg-btn" data-cat="bundle">Founder Bundles</button>
-            </div>
-
-            <div class="segmented" id="currency-switch">
-              <button type="button" class="seg-btn active" data-curr="INR">INR (₹)</button>
-              <button type="button" class="seg-btn" data-curr="USD">USD ($)</button>
-            </div>
-          </div>
-
-          <div class="market-grid" id="market-grid"></div>
-        </div>
-      </section>
-
-      <!-- Mine MC Community Hub: Hall of Fame + Staff Team + Rules -->
-      <section class="section section-alt" id="community">
-        <div class="container">
-          <div class="section-header">
-            <span class="pill" style="margin-bottom: 10px">Mine MC Community Directory</span>
-            <h2>Hall of Fame, Staff Team &amp; Rules</h2>
-            <p>
-              Meet our #1 rank supporter <strong>R1P_LEGEND</strong>, 14 Top Supporters, OG pioneers, active staff team, and server guidelines.
-            </p>
-          </div>
-
-          <div class="community-tabs">
-            <div class="segmented" id="community-tabs">
-              <button type="button" class="seg-btn active" data-comm="supporters">Hall of Fame (14+)</button>
-              <button type="button" class="seg-btn" data-comm="staff">Staff Team</button>
-              <button type="button" class="seg-btn" data-comm="rules">Server Rules (10)</button>
-            </div>
-          </div>
-
-          <div id="community-panel"></div>
-        </div>
-      </section>
-
-      <!-- Launcher Features Grid -->
-      <section class="section" id="features">
-        <div class="container">
-          <div class="section-header">
-            <h2>MINIA Launcher Features</h2>
-            <p>
-              Built for smooth world FPS, Millida-style multiplayer skins &amp; capes, and seamless access to Mine MC.
-            </p>
-          </div>
-
-          <div class="grid-3">
-            <div class="card feature-card">
-              <h3><span class="feature-icon">1</span> Nametag Skin Search &amp; 3D Wardrobe</h3>
-              <p style="font-size: 13.5px; color: var(--muted)">
-                Search any Minecraft username to pull their official skin or upload your own .PNG.
-              </p>
-              <ul class="feature-list">
-                <li>Search any nametag (e.g. Technoblade, Dream) &amp; apply in 1 click</li>
-                <li>Live 360° 3D Minecraft character model right on Home &amp; Wardrobe</li>
-                <li>Multiplayer Skin &amp; Cape sync across all MINIA Launcher users</li>
-                <li>Official Microsoft OAuth sign-in + unlimited local accounts</li>
-              </ul>
-            </div>
-
-            <div class="card feature-card" id="pvppack">
-              <h3><span class="feature-icon">2</span> MINIA PvP CleanPack &amp; FPS Tuning</h3>
-              <p style="font-size: 13.5px; color: var(--muted)">
-                Competitive 16x textures + automatic duplicate-mod cleanup for zero lag spikes.
-              </p>
-              <ul class="feature-list">
-                <li><strong>Low Fire &amp; Short Swords:</strong> Clean PvP visibility + outlined ores</li>
-                <li><strong>Auto FPS Tuner:</strong> Sodium, Lithium, FerriteCore &amp; ZGC flags</li>
-                <li>Automatic duplicate mod `.jar` detection and simulation tuning</li>
-                <li>Clean Top-Left FPS, Ping &amp; Coords HUD with zero corner clutter</li>
-              </ul>
-            </div>
-
-            <div class="card feature-card">
-              <h3><span class="feature-icon">3</span> Dual Engine + Modrinth Workshop</h3>
-              <p style="font-size: 13.5px; color: var(--muted)">
-                Launch every Java version (1.11.2–26.4) or MINIA Rust Engine (26.3 Vulkan).
-              </p>
-              <ul class="feature-list">
-                <li>Live Modrinth search for Mods, Modpacks (.mrpack), Shaders &amp; Packs</li>
-                <li>In-Game Account Switcher, Simple Voice Chat &amp; Resourcify included</li>
-                <li>Custom animated scenes or uploaded PNG/JPG launcher backgrounds</li>
-                <li>1-click Join directly into <span class="font-mono">play.minemc.sbs</span></li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Dedicated Platform Downloads Section (Windows Live + Android/iOS Coming Soon) -->
-      <section class="section" id="downloads">
-        <div class="container">
-          <div class="section-header">
-            <span class="pill" style="margin-bottom: 10px">MINIA Launcher Releases</span>
-            <h2>Download MINIA Launcher</h2>
-            <p>
-              Select your platform below. Windows PC Setup Installer is available live now — mobile builds are on the way.
-            </p>
-          </div>
-
-          <div class="grid-3">
-            <!-- Windows PC -->
-            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;border-color:var(--border-accent)">
-              <div>
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-                  <span class="pill" style="font-size:11px">Available Now</span>
-                  <span class="font-mono" style="font-size:11.5px;color:var(--accent-bright)">v1.0.0 • x64</span>
-                </div>
-                <div style="display:flex;align-items:center;gap:12px">
-                  <span style="width:44px;height:44px;border-radius:12px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.45);display:inline-flex;align-items:center;justify-content:center;color:#38bdf8;flex-shrink:0">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M2 3.5L10.8 2.3V11H2V3.5ZM11.8 2.15L22 0.75V11H11.8V2.15ZM2 12H10.8V20.7L2 19.5V12ZM11.8 12H22V22.25L11.8 20.85V12Z"/>
-                    </svg>
-                  </span>
-                  <h3 style="font-size:21px;font-weight:900;color:#fff">Windows 10 / 11</h3>
-                </div>
-                <p style="font-size:13.5px;color:#cbd5e1;margin-top:10px">
-                  Full Java Edition (1.11–26.4) + MINIA Rust Engine, Modrinth workshop, Nametag Skin Search &amp; Multiplayer Capes.
-                </p>
-                <ul class="feature-list">
-                  <li>File: <strong class="font-mono">MINIA-Launcher-Setup-1.0.0.exe</strong></li>
-                  <li>Size: 122.5 MB • Auto Java 8 / 21 / 25</li>
-                </ul>
-              </div>
-              <a
-                href="./downloads/MINIA-Launcher-Setup-1.0.0.exe?v=1.0.7"
-                download="MINIA-Launcher-Setup-1.0.0.exe"
-                class="btn-primary"
-                style="width:100%"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M2 3.5L10.8 2.3V11H2V3.5ZM11.8 2.15L22 0.75V11H11.8V2.15ZM2 12H10.8V20.7L2 19.5V12ZM11.8 12H22V22.25L11.8 20.85V12Z"/>
-                </svg>
-                Download for Windows (.exe)
-              </a>
-            </div>
-
-            <!-- Android Mobile -->
-            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;opacity:0.88">
-              <div>
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-                  <span class="pill" style="font-size:11px;border-color:rgba(251,191,36,0.5);background:rgba(251,191,36,0.12);color:#fde68a">
-                    Coming Soon
-                  </span>
-                  <span class="font-mono" style="font-size:11.5px;color:var(--muted)">APK</span>
-                </div>
-                <div style="display:flex;align-items:center;gap:12px">
-                  <span style="width:44px;height:44px;border-radius:12px;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.45);display:inline-flex;align-items:center;justify-content:center;color:#4ade80;flex-shrink:0">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M17.523 15.3414C16.9535 15.3414 16.4918 14.8797 16.4918 14.3102C16.4918 13.7407 16.9535 13.279 17.523 13.279C18.0925 13.279 18.5542 13.7407 18.5542 14.3102C18.5542 14.8797 18.0925 15.3414 17.523 15.3414ZM6.477 15.3414C5.9075 15.3414 5.4458 14.8797 5.4458 14.3102C5.4458 13.7407 5.9075 13.279 6.477 13.279C7.0465 13.279 7.5082 13.7407 7.5082 14.3102C7.5082 14.8797 7.0465 15.3414 6.477 15.3414ZM17.8825 11.1795L19.9395 7.6167C20.0598 7.4083 19.9884 7.1419 19.78 7.0216C19.5716 6.9013 19.3052 6.9727 19.1849 7.1811L17.1014 10.7897C15.5426 10.0785 13.8165 9.6815 12 9.6815C10.1835 9.6815 8.4574 10.0785 6.8986 10.7897L4.8151 7.1811C4.6948 6.9727 4.4284 6.9013 4.22 7.0216C4.0116 7.1419 3.9402 7.4083 4.0605 7.6167L6.1175 11.1795C2.7351 13.0209 0.4227 16.4332 0.145 20.435H23.855C23.5773 16.4332 21.2649 13.0209 17.8825 11.1795Z"/>
-                    </svg>
-                  </span>
-                  <h3 style="font-size:21px;font-weight:900;color:#fff">Android Mobile</h3>
-                </div>
-                <p style="font-size:13.5px;color:#cbd5e1;margin-top:10px">
-                  MINIA Launcher Android edition with touch controls, mobile FPS optimization &amp; custom skin sync.
-                </p>
-                <ul class="feature-list">
-                  <li>Optimized for low-end &amp; mid-range Android phones</li>
-                  <li>Release status: Currently in development</li>
-                </ul>
-              </div>
-              <button type="button" disabled class="btn-secondary" style="width:100%;cursor:not-allowed;opacity:0.75">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M17.523 15.3414C16.9535 15.3414 16.4918 14.8797 16.4918 14.3102C16.4918 13.7407 16.9535 13.279 17.523 13.279C18.0925 13.279 18.5542 13.7407 18.5542 14.3102C18.5542 14.8797 18.0925 15.3414 17.523 15.3414ZM6.477 15.3414C5.9075 15.3414 5.4458 14.8797 5.4458 14.3102C5.4458 13.7407 5.9075 13.279 6.477 13.279C7.0465 13.279 7.5082 13.7407 7.5082 14.3102C7.5082 14.8797 7.0465 15.3414 6.477 15.3414ZM17.8825 11.1795L19.9395 7.6167C20.0598 7.4083 19.9884 7.1419 19.78 7.0216C19.5716 6.9013 19.3052 6.9727 19.1849 7.1811L17.1014 10.7897C15.5426 10.0785 13.8165 9.6815 12 9.6815C10.1835 9.6815 8.4574 10.0785 6.8986 10.7897L4.8151 7.1811C4.6948 6.9727 4.4284 6.9013 4.22 7.0216C4.0116 7.1419 3.9402 7.4083 4.0605 7.6167L6.1175 11.1795C2.7351 13.0209 0.4227 16.4332 0.145 20.435H23.855C23.5773 16.4332 21.2649 13.0209 17.8825 11.1795Z"/>
-                </svg>
-                Android APK — Coming Soon
-              </button>
-            </div>
-
-            <!-- iOS -->
-            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;opacity:0.88">
-              <div>
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
-                  <span class="pill" style="font-size:11px;border-color:rgba(56,189,248,0.45);background:rgba(56,189,248,0.12);color:#7dd3fc">
-                    Coming Soon
-                  </span>
-                  <span class="font-mono" style="font-size:11.5px;color:var(--muted)">iOS / iPadOS</span>
-                </div>
-                <div style="display:flex;align-items:center;gap:12px">
-                  <span style="width:44px;height:44px;border-radius:12px;background:rgba(248,250,252,0.1);border:1px solid rgba(248,250,252,0.28);display:inline-flex;align-items:center;justify-content:center;color:#f8fafc;flex-shrink:0">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M18.71 19.5C17.88 20.74 17 21.95 15.66 21.97C14.32 22 13.89 21.18 12.37 21.18C10.84 21.18 10.37 21.95 9.1 22C7.79 22.05 6.8 20.68 5.96 19.47C4.25 17 2.94 12.45 4.7 9.39C5.57 7.87 7.13 6.91 8.82 6.88C10.1 6.86 11.32 7.75 12.1 7.75C12.89 7.75 14.37 6.68 15.92 6.84C16.57 6.87 18.39 7.1 19.56 8.82C19.47 8.88 17.39 10.1 17.41 12.63C17.44 15.65 20.06 16.66 20.09 16.67C20.06 16.74 19.67 18.11 18.71 19.5ZM13 3.5C13.73 2.67 14.94 2.04 15.94 2C16.07 3.17 15.6 4.35 14.9 5.19C14.21 6.04 13.07 6.7 11.95 6.61C11.8 5.46 12.36 4.26 13 3.5Z"/>
-                    </svg>
-                  </span>
-                  <h3 style="font-size:21px;font-weight:900;color:#fff">iOS (iPhone &amp; iPad)</h3>
-                </div>
-                <p style="font-size:13.5px;color:#cbd5e1;margin-top:10px">
-                  Future iOS companion &amp; mobile MINIA Launcher build designed for iPhone and iPad players.
-                </p>
-                <ul class="feature-list">
-                  <li>Synced MINIA Cosmetics, Capes &amp; Store</li>
-                  <li>Release status: Planned / Coming Soon</li>
-                </ul>
-              </div>
-              <button type="button" disabled class="btn-secondary" style="width:100%;cursor:not-allowed;opacity:0.75">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M18.71 19.5C17.88 20.74 17 21.95 15.66 21.97C14.32 22 13.89 21.18 12.37 21.18C10.84 21.18 10.37 21.95 9.1 22C7.79 22.05 6.8 20.68 5.96 19.47C4.25 17 2.94 12.45 4.7 9.39C5.57 7.87 7.13 6.91 8.82 6.88C10.1 6.86 11.32 7.75 12.1 7.75C12.89 7.75 14.37 6.68 15.92 6.84C16.57 6.87 18.39 7.1 19.56 8.82C19.47 8.88 17.39 10.1 17.41 12.63C17.44 15.65 20.06 16.66 20.09 16.67C20.06 16.74 19.67 18.11 18.71 19.5ZM13 3.5C13.73 2.67 14.94 2.04 15.94 2C16.07 3.17 15.6 4.35 14.9 5.19C14.21 6.04 13.07 6.7 11.95 6.61C11.8 5.46 12.36 4.26 13 3.5Z"/>
-                </svg>
-                iOS Build — Coming Soon
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Player Reviews Section (Launcher & MineMC Server) -->
-      <section class="section section-alt" id="reviews">
-        <div class="container">
-          <div class="section-header">
-            <span class="pill" style="margin-bottom: 10px; border-color: rgba(251, 191, 36, 0.5); color: #fde68a; background: rgba(251, 191, 36, 0.12)">
-              Community Feedback • Real Player Ratings
-            </span>
-            <h2>Player Reviews</h2>
-            <p>
-              Played on <strong>play.minemc.sbs</strong> or using <strong>MINIA Launcher</strong>? Share your honest rating and read verified player reviews.
-            </p>
-          </div>
-
-          <div class="review-summary-bar card">
-            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-              <div class="review-big-score" id="review-avg-score">5.0</div>
-              <div>
-                <div style="color:#fbbf24;font-size:18px;letter-spacing:2px" id="review-avg-stars">★★★★★</div>
-                <div style="font-size:13px;color:#cbd5e1" id="review-total-label">Verified community score across MINIA &amp; Mine MC</div>
-              </div>
-            </div>
-            <div class="segmented" id="review-filter-tabs">
-              <button type="button" class="seg-btn active" data-rev-filter="all">All Reviews</button>
-              <button type="button" class="seg-btn" data-rev-filter="launcher">Launcher</button>
-              <button type="button" class="seg-btn" data-rev-filter="server">MineMC Server</button>
-            </div>
-          </div>
-
-          <div class="review-layout">
-            <form class="card" id="review-form" style="display:flex;flex-direction:column;gap:12px">
-              <h3 style="font-size:18px;font-weight:900;color:#fff">Write a Review</h3>
-              <p style="font-size:12.5px;color:var(--muted)">Rate your FPS, skin sync, or Mine MC SMP gameplay.</p>
-
-              <div>
-                <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:6px;font-weight:700">Your Rating</label>
-                <div class="star-picker" id="review-star-picker" role="radiogroup" aria-label="Star rating">
-                  <button type="button" class="star-btn active" data-star="1">★</button>
-                  <button type="button" class="star-btn active" data-star="2">★</button>
-                  <button type="button" class="star-btn active" data-star="3">★</button>
-                  <button type="button" class="star-btn active" data-star="4">★</button>
-                  <button type="button" class="star-btn active" data-star="5">★</button>
-                </div>
-              </div>
-
-              <div class="review-form-row">
-                <input id="rev-ign" class="input-web" placeholder="Minecraft IGN (e.g. Steve)" maxlength="20" required />
-                <select id="rev-target" class="input-web">
-                  <option value="both">Launcher + Server</option>
-                  <option value="launcher">MINIA Launcher</option>
-                  <option value="server">Mine MC Server</option>
-                </select>
-              </div>
-              <input id="rev-title" class="input-web" placeholder="Short Headline (e.g. 300 FPS & Zero Lag!)" maxlength="64" required />
-              <textarea id="rev-comment" class="input-web" rows="3" placeholder="Tell other players what you liked..." maxlength="320" required></textarea>
-
-              <button type="submit" class="btn-primary" style="width:100%">Post Public Review →</button>
-            </form>
-
-            <div class="review-grid" id="reviews-list"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Support & Donations Section (Fund Launcher + MineMC Server) -->
-      <section class="section" id="donate">
-        <div class="container">
-          <div class="section-header">
-            <span class="pill" style="margin-bottom: 10px">Keep MINIA Free &amp; MineMC 24/7 Online</span>
-            <h2>Support &amp; Donate</h2>
-            <p>
-              Love <strong>MINIA Launcher</strong> or <strong>Mine MC SMP</strong>? Every ₹ rupee helps pay for VPS nodes, high-TPS server hosting, giveaways, and new client features.
-            </p>
-          </div>
-
-          <div class="donate-layout">
-            <div class="card" style="display:flex;flex-direction:column;gap:14px;border-color:rgba(251,191,36,0.38)">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                <div>
-                  <span class="pill" style="background:rgba(251,191,36,0.14);border-color:rgba(251,191,36,0.5);color:#fde68a;font-size:11px">
-                    FamPay / UPI Direct Support
-                  </span>
-                  <h3 style="font-size:20px;font-weight:900;color:#fff;margin-top:8px">Choose Support Tier or Custom ₹</h3>
-                </div>
-                <div style="text-align:right">
-                  <div style="font-size:11px;color:var(--muted)">Confirmed Community Support</div>
-                  <div class="font-mono" style="font-size:20px;font-weight:900;color:var(--accent-bright)" id="donate-total-raised">₹0+</div>
-                </div>
-              </div>
-
-              <div class="donate-presets" id="donate-presets">
-                <button type="button" class="donate-preset" data-don-amt="50"><strong>₹50</strong><span>☕ Coffee</span></button>
-                <button type="button" class="donate-preset active" data-don-amt="100"><strong>₹100</strong><span>⚡ Server Boost</span></button>
-                <button type="button" class="donate-preset" data-don-amt="250"><strong>₹250</strong><span>🛡️ Client Sponsor</span></button>
-                <button type="button" class="donate-preset" data-don-amt="500"><strong>₹500</strong><span>👑 Mythic Patron</span></button>
-                <button type="button" class="donate-preset" data-don-amt="1000"><strong>₹1,000</strong><span>🔥 Founder</span></button>
-              </div>
-
-              <div class="review-form-row">
-                <input id="don-amount" class="input-web font-mono" type="number" min="10" max="100000" value="100" placeholder="Custom ₹ INR" />
-                <select id="don-cause" class="input-web">
-                  <option value="both">Both Launcher &amp; Server</option>
-                  <option value="server">Mine MC SMP Hosting</option>
-                  <option value="launcher">MINIA Launcher Updates</option>
-                </select>
-              </div>
-
-              <div class="fampay-box">
-                <div style="font-size:12px;font-weight:800;color:#fde68a;text-transform:uppercase">
-                  Scan FamPay QR or Tap UPI App
-                </div>
-                <div class="fampay-qr-wrap">
-                  <img id="don-qr-img" src="" alt="Donate via FamPay UPI" width="156" height="156" style="border-radius:10px;background:#fff;padding:6px;display:block" />
-                </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%">
-                  <span class="font-mono" style="font-size:12.5px;color:#34d399;font-weight:700">hussaindarakshaan@fam</span>
-                  <button type="button" class="btn-secondary" data-copy-upi="hussaindarakshaan@fam" style="padding:5px 10px;font-size:11px">
-                    Copy UPI
-                  </button>
-                </div>
-                <a id="don-deeplink" href="#" class="btn-gold" style="width:100%;justify-content:center;text-decoration:none;font-size:13px">
-                  Donate ₹100 via FamPay / UPI App
-                </a>
-              </div>
-
-              <form id="donate-form" style="display:flex;flex-direction:column;gap:10px">
-                <div class="review-form-row">
-                  <input id="don-ign" class="input-web" placeholder="Your IGN or Name" maxlength="20" required />
-                  <input id="don-utr" class="input-web font-mono" placeholder="FamPay Ref / UTR Number" maxlength="48" required />
-                </div>
-                <input id="don-note" class="input-web" placeholder="Shoutout message for Supporters Wall (optional)" maxlength="140" />
-                <button type="submit" class="btn-primary" style="width:100%">
-                  I Donated via FamPay — Record My Support
-                </button>
-                <div id="donate-receipt" style="display:none;padding:12px;border-radius:11px;background:rgba(16,185,129,0.12);border:1px solid var(--border-accent);font-size:12.5px"></div>
-              </form>
-            </div>
-
-            <div class="card" style="display:flex;flex-direction:column;gap:14px">
-              <div>
-                <h3 style="font-size:19px;font-weight:900;color:#fff">Where Donations Go</h3>
-                <p style="font-size:13px;color:var(--muted);margin-top:4px">100% reinvested directly into the community ecosystem.</p>
-              </div>
-              <ul class="feature-list" style="margin-top:0">
-                <li><strong>Mine MC SMP Hardware:</strong> Keeps 20 TPS Ryzen nodes, backups &amp; Bedrock crossplay online 24/7</li>
-                <li><strong>MINIA Client Releases:</strong> Code signing, fast CDN mirror &amp; multiplayer skin/cape sync server</li>
-                <li><strong>Community Events:</strong> Weekly PvP tournaments, rank giveaways &amp; season reset prizes</li>
-              </ul>
-
-              <div style="border-top:1px solid var(--border);padding-top:14px">
-                <strong style="font-size:15px;color:#fff;display:block;margin-bottom:10px">Confirmed Supporters Wall</strong>
-                <div class="donors-wall" id="donors-wall"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- How to Join Mine MC + Quick Start -->
-      <section class="section section-alt" id="join">
-        <div class="container">
-          <div class="section-header">
-            <h2>How to Join Mine MC in 60 Seconds</h2>
-            <p>Connect from Windows PC (MINIA Launcher or Java Edition) or Mobile/Console Bedrock Edition.</p>
-          </div>
-
-          <div class="grid-3">
-            <div class="card">
-              <div class="step-num">1</div>
-              <h3 style="font-size: 16px; margin-bottom: 6px">Option A: MINIA Launcher (Recommended)</h3>
-              <p style="font-size: 13.5px; color: var(--muted)">
-                Download <strong>MINIA-Launcher-Setup-1.0.0.exe</strong> above, run the installer, sign in with Microsoft or a local username, and click <strong>Join MineMC Now</strong> on Home.
-              </p>
-            </div>
-            <div class="card">
-              <div class="step-num">2</div>
-              <h3 style="font-size: 16px; margin-bottom: 6px">Option B: Standard Java Edition</h3>
-              <p style="font-size: 13.5px; color: var(--muted)">
-                Open <strong>Multiplayer → Add Server</strong> and enter Server Address <strong class="font-mono" style="color: #38bdf8">play.minemc.sbs</strong> (Backup: <span class="font-mono">play.craftsmp.fun</span>).
-              </p>
-            </div>
-            <div class="card">
-              <div class="step-num">3</div>
-              <h3 style="font-size: 16px; margin-bottom: 6px">Option C: Bedrock / PE / Console</h3>
-              <p style="font-size: 13.5px; color: var(--muted)">
-                Go to <strong>Servers → Add Server</strong>, set Server Address to <strong class="font-mono" style="color: #fbbf24">play.minemc.sbs</strong> and Port to <strong class="font-mono" style="color: #fbbf24">25548</strong>.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <footer>
-        <div style="display: inline-flex; align-items: center; gap: 9px; margin-bottom: 8px">
-          <img src="./assets/minex-avatar.webp" alt="MINE X aka DARAKSHAAN" width="24" height="24" style="border-radius: 50%; object-fit: cover" />
-          <span>MINIA Launcher (<strong>Windows 10/11 Only</strong>) • Made by <strong style="color: #fde68a">MINE X aka DARAKSHAAN</strong></span>
-        </div>
-        <div>
-          Java IP: <span class="font-mono" style="color: var(--accent-bright)">play.minemc.sbs</span> • Bedrock Port: <span class="font-mono" style="color: #fbbf24">25548</span> • <a href="https://discord.gg/jHCTJnjBM9" target="_blank" rel="noopener noreferrer" style="color: #a5b4fc; text-decoration: none">Discord</a> • <a href="https://www.youtube.com/@MINEX299" target="_blank" rel="noopener noreferrer" style="color: #fca5a5; text-decoration: none">YouTube</a>
-        </div>
-      </footer>
+    <!-- Live Owner Announcements Strip -->
+    <div class="announcement-bar" id="live-announcements" style="display: none">
+      <div class="announcement-inner" id="announcement-content"></div>
     </div>
 
-    <!-- Shopping Cart & FamPay UPI Checkout Drawer -->
-    <div class="drawer-backdrop" id="cart-drawer">
-      <div class="cart-drawer">
-        <div style="display: flex; align-items: center; justify-content: space-between">
-          <strong style="font-size: 18px">MINIA × MineMC Checkout</strong>
-          <button type="button" id="close-cart-btn" class="btn-secondary" style="padding: 6px 12px; font-size: 12px">
-            Close ✕
+    <!-- Unified Hero: MINIA Launcher + Mine MC SMP -->
+    <section class="hero" id="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="pill">Official Hub • MINIA Client v1.0 + Mine MC Crossplay SMP</span>
+          <h1>
+            Play <span>Mine MC</span> with <span>MINIA Launcher</span>
+          </h1>
+          <p class="hero-sub">
+            Official launcher &amp; SMP hub for <strong>MINIA Launcher</strong> &amp; <strong>Mine MC Network</strong>.
+            Grab our FPS-boosted PC client with multiplayer skin/cape sync, browse custom server ranks, or join
+            <strong>play.minemc.sbs</strong> cleanly in 1 click.
+          </p>
+
+          <div class="cta-row">
+            <a href="#downloads" class="btn-primary">
+              Download Launcher ↓
+            </a>
+            <a href="#ranks" class="btn-gold" style="padding: 12px 18px; font-size: 13.5px">
+              Explore Ranks &amp; Store →
+            </a>
+          </div>
+
+          <!-- Java + Bedrock + Backup IP Boxes from minemc.netlify.app -->
+          <div class="ip-strip">
+            <div class="ip-box" data-copy-ip="play.minemc.sbs">
+              <div>
+                <div style="font-size: 10.5px; font-weight: 800; color: #38bdf8; text-transform: uppercase">Java Edition
+                  (PC)</div>
+                <div class="font-mono" style="font-weight: 800; font-size: 14px; color: #fff">play.minemc.sbs</div>
+              </div>
+              <span class="cmd-pill">Copy</span>
+            </div>
+
+            <div class="ip-box bedrock" data-copy-ip="play.minemc.sbs">
+              <div>
+                <div style="font-size: 10.5px; font-weight: 800; color: #fbbf24; text-transform: uppercase">Bedrock / PE
+                </div>
+                <div class="font-mono" style="font-weight: 800; font-size: 13.5px; color: #fff">
+                  play.minemc.sbs <span style="color: #fbbf24; font-size: 11px">:25548</span>
+                </div>
+              </div>
+              <span class="cmd-pill">Copy</span>
+            </div>
+
+            <div class="ip-box" data-copy-ip="play.craftsmp.fun">
+              <div>
+                <div style="font-size: 10.5px; font-weight: 800; color: var(--muted); text-transform: uppercase">Backup
+                  IP</div>
+                <div class="font-mono" style="font-weight: 800; font-size: 14px; color: #7dd3fc">play.craftsmp.fun</div>
+              </div>
+              <span class="cmd-pill">Copy</span>
+            </div>
+          </div>
+
+          <div class="hero-stats">
+            <div class="stat-chip">
+              <strong>20 TPS</strong>
+              <span>Lag-Free Health</span>
+            </div>
+            <div class="stat-chip">
+              <strong>7 Rank Tiers</strong>
+              <span>VIP → DOOM GOD</span>
+            </div>
+            <div class="stat-chip">
+              <strong>Java + Rust</strong>
+              <span>Custom Skin &amp; Cape Sync</span>
+            </div>
+            <div class="stat-chip">
+              <strong id="hero-player-count">Online 24/7</strong>
+              <span>Java &amp; Bedrock Crossplay</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Feature Preview Widget -->
+        <div class="preview-shell">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <img src="./assets/icon.png?v=2" alt="MINIA Logo" width="42" height="42"
+                style="border-radius: 10px; object-fit: contain" />
+              <div>
+                <strong style="font-size: 14.5px; color: #fff">MINIA Desktop Client</strong>
+                <div style="font-size: 11px; color: var(--muted)">Interactive Feature Preview</div>
+              </div>
+            </div>
+            <span class="pill" style="font-size: 11px">Windows 10 / 11 x64</span>
+          </div>
+
+          <div class="preview-tabs" id="preview-tabs">
+            <button type="button" class="preview-tab active" data-tab="wardrobe">Skins &amp; Nametag</button>
+            <button type="button" class="preview-tab" data-tab="capes">In-Game Capes</button>
+            <button type="button" class="preview-tab" data-tab="pvppack">PvP CleanPack</button>
+            <button type="button" class="preview-tab" data-tab="fps">Java + Rust FPS</button>
+          </div>
+
+          <div class="preview-stage" id="preview-stage"></div>
+
+          <div style="display: flex; gap: 10px; margin-bottom: 14px">
+            <a href="./downloads/MINIA-Launcher-Setup-1.0.0.exe?v=1.0.8" download="MINIA-Launcher-Setup-1.0.0.exe"
+              class="btn-primary" style="flex: 1; padding: 11px 16px; font-size: 13.5px">
+              Download MINIA Setup (.exe)
+            </a>
+          </div>
+
+          <div class="download-meta">
+            <div>
+              <strong>Windows 10/11</strong>
+              <span>x64 Installer</span>
+            </div>
+            <div>
+              <strong>127.2 MB</strong>
+              <span>Setup Installer</span>
+            </div>
+            <div>
+              <strong>v1.0.0</strong>
+              <span>Auto Java 8/21/25</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Official Partners: MineMC Network + Avelix Cloud Paid Hosting -->
+    <section class="section" id="partner" style="padding: 20px 0 36px">
+      <div class="container">
+        <div class="grid-2">
+          <div class="card partner-banner">
+            <div class="partner-logo-wrap">
+              <img src="./assets/minemc-logo.png" alt="MineMC Logo" class="partner-logo" />
+              <div>
+                <span class="pill"
+                  style="margin-bottom: 6px; border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc; background: rgba(56, 189, 248, 0.12)">
+                  Official SMP Network
+                </span>
+                <h2 style="font-size: 22px; line-height: 1.2">Mine MC SMP</h2>
+                <p id="minemc-live-status" style="color: #cbd5e1; font-size: 13px; margin-top: 3px">
+                  Custom Ranks, Balanced Economy, 20 TPS &amp; Crossplay Java + Bedrock.
+                </p>
+              </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%">
+              <span class="ip-pill font-mono" style="flex: 1">play.minemc.sbs</span>
+              <button type="button" class="btn-primary" data-copy-ip="play.minemc.sbs"
+                style="padding: 11px 16px; font-size: 13px">
+                Copy IP
+              </button>
+              <a href="https://www.youtube.com/@MINEX299" target="_blank" rel="noopener noreferrer"
+                class="btn-secondary"
+                style="padding: 11px 14px; font-size: 13px; border-color: rgba(239, 68, 68, 0.5); color: #fca5a5">
+                YouTube
+              </a>
+            </div>
+          </div>
+
+          <div class="card partner-banner"
+            style="border-color: rgba(88, 101, 242, 0.5); background: linear-gradient(125deg, rgba(88, 101, 242, 0.18), rgba(15, 23, 42, 0.92))">
+            <div class="partner-logo-wrap">
+              <img src="./assets/avelix-logo.webp" alt="Avelix Cloud Logo" class="partner-logo"
+                style="border-color: rgba(165, 180, 252, 0.5); image-rendering: auto; background: #05080f" />
+              <div>
+                <span class="pill"
+                  style="margin-bottom: 6px; border-color: rgba(165, 180, 252, 0.5); color: #c7d2fe; background: rgba(88, 101, 242, 0.18)">
+                  Official Hosting Partner
+                </span>
+                <h2 style="font-size: 22px; line-height: 1.2">Avelix Cloud</h2>
+                <p style="color: #cbd5e1; font-size: 13px; margin-top: 3px">
+                  Paid Minecraft Server Hosting • High-TPS nodes &amp; instant plans at avelixcloud.com.
+                </p>
+              </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%">
+              <a href="https://www.avelixcloud.com/" target="_blank" rel="noopener" class="btn-primary"
+                style="width: 100%; background: linear-gradient(135deg, #818cf8, #5865f2, #4338ca); color: #fff; box-shadow: 0 4px 0 #3730a3, 0 12px 26px -6px rgba(88, 101, 242, 0.5)">
+                Visit avelixcloud.com &amp; Order Hosting →
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mine MC Official Server Ranks Store (FamPay UPI Checkout Integrated) -->
+    <section class="section section-alt" id="ranks">
+      <div class="container">
+        <div class="section-header">
+          <span class="pill" style="margin-bottom: 10px; border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc">
+            Mine MC Server Store • 7 Custom Tiers
+          </span>
+          <h2>Mine MC Server Ranks</h2>
+          <p>
+            Power up your survival &amp; PvP gameplay on <strong class="font-mono">play.minemc.sbs</strong> — from
+            <strong>VIP (₹100)</strong> to the ultimate <strong>DOOM GOD (₹2,000)</strong> rank. Pay cleanly via FamPay
+            UPI.
+          </p>
+        </div>
+
+        <div class="rank-grid" id="ranks-grid"></div>
+      </div>
+    </section>
+
+    <!-- MINIA Launcher Cosmetics & PvP Market -->
+    <section class="section" id="market">
+      <div class="container">
+        <div class="section-header">
+          <span class="pill" style="margin-bottom: 10px">Official Launcher Storefront</span>
+          <h2>MINIA Cosmetics &amp; PvP Market</h2>
+          <p>
+            Real in-game capes synced across all MINIA Launcher players + competitive 16x PvP packs starting at ₹79. Pay
+            instantly via FamPay UPI.
+          </p>
+        </div>
+
+        <div class="upi-banner">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <span class="pill" style="background:rgba(251,191,36,0.16);border-color:rgba(251,191,36,0.5);color:#fde68a">
+              FamPay / UPI Instant Pay
+            </span>
+            <span style="font-size:13.5px;color:#e2e8f0">
+              Supports <strong>FamPay, GPay, PhonePe &amp; Paytm</strong> • Official UPI:
+              <code class="font-mono" style="color:#34d399;font-weight:800">hussaindarakshaan@fam</code>
+            </span>
+          </div>
+          <button type="button" class="btn-secondary" data-copy-upi="hussaindarakshaan@fam"
+            style="padding:7px 14px;font-size:12.5px">
+            Copy UPI ID
           </button>
         </div>
 
-        <div id="cart-items" style="display: flex; flex-direction: column; gap: 10px"></div>
+        <!-- Live Payment Verification Status Lookup -->
+        <div class="upi-banner"
+          style="background:rgba(13,19,31,0.85);border-color:rgba(56,189,248,0.35);margin-bottom:22px">
+          <div style="font-size:13px;color:#cbd5e1">
+            <strong style="color:#7dd3fc">Already Paid via FamPay?</strong> Check if the Owner confirmed your order
+            &amp; grab your unlock key:
+          </div>
+          <div style="display:flex;gap:8px;flex:1 1 280px;max-width:420px">
+            <input id="status-lookup-input" class="input-web font-mono" placeholder="Order ID (ORD-...) or IGN"
+              maxlength="20" style="padding:8px 11px;font-size:12.5px" />
+            <button type="button" id="status-lookup-btn" class="btn-secondary"
+              style="padding:8px 14px;font-size:12.5px;white-space:nowrap">
+              Check Status
+            </button>
+          </div>
+          <div id="status-lookup-result" style="width:100%;display:none;font-size:12.5px;padding-top:6px"></div>
+        </div>
 
-        <div
-          style="
+        <div class="market-toolbar">
+          <div class="segmented" id="market-filters">
+            <button type="button" class="seg-btn active" data-cat="all">All Products</button>
+            <button type="button" class="seg-btn" data-cat="cloak">Cloaks &amp; Wings</button>
+            <button type="button" class="seg-btn" data-cat="hat">Crowns</button>
+            <button type="button" class="seg-btn" data-cat="pack">PvP Texture Packs</button>
+            <button type="button" class="seg-btn" data-cat="bundle">Founder Bundles</button>
+          </div>
+
+          <div class="segmented" id="currency-switch">
+            <button type="button" class="seg-btn active" data-curr="INR">INR (₹)</button>
+            <button type="button" class="seg-btn" data-curr="USD">USD ($)</button>
+          </div>
+        </div>
+
+        <div class="market-grid" id="market-grid"></div>
+      </div>
+    </section>
+
+    <!-- Mine MC Community Hub: Hall of Fame + Staff Team + Rules -->
+    <section class="section section-alt" id="community">
+      <div class="container">
+        <div class="section-header">
+          <span class="pill" style="margin-bottom: 10px">Mine MC Community Directory</span>
+          <h2>Hall of Fame, Staff Team &amp; Rules</h2>
+          <p>
+            Meet our #1 rank supporter <strong>R1P_LEGEND</strong>, 14 Top Supporters, OG pioneers, active staff team,
+            and server guidelines.
+          </p>
+        </div>
+
+        <div class="community-tabs">
+          <div class="segmented" id="community-tabs">
+            <button type="button" class="seg-btn active" data-comm="supporters">Hall of Fame (14+)</button>
+            <button type="button" class="seg-btn" data-comm="staff">Staff Team</button>
+            <button type="button" class="seg-btn" data-comm="rules">Server Rules (10)</button>
+          </div>
+        </div>
+
+        <div id="community-panel"></div>
+      </div>
+    </section>
+
+    <!-- Launcher Features Grid -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-header">
+          <h2>MINIA Launcher Features</h2>
+          <p>
+            Built for smooth world FPS, Millida-style multiplayer skins &amp; capes, and seamless access to Mine MC.
+          </p>
+        </div>
+
+        <div class="grid-3">
+          <div class="card feature-card">
+            <h3><span class="feature-icon">1</span> Nametag Skin Search &amp; 3D Wardrobe</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Search any Minecraft username to pull their official skin or upload your own .PNG.
+            </p>
+            <ul class="feature-list">
+              <li>Search any nametag (e.g. Technoblade, Dream) &amp; apply in 1 click</li>
+              <li>Live 360° 3D Minecraft character model right on Home &amp; Wardrobe</li>
+              <li>Multiplayer Skin &amp; Cape sync across all MINIA Launcher users</li>
+              <li>Official Microsoft OAuth sign-in + unlimited local accounts</li>
+            </ul>
+          </div>
+
+          <div class="card feature-card" id="pvppack">
+            <h3><span class="feature-icon">2</span> MINIA PvP CleanPack &amp; FPS Tuning</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Competitive 16x textures + automatic duplicate-mod cleanup for zero lag spikes.
+            </p>
+            <ul class="feature-list">
+              <li><strong>Low Fire &amp; Short Swords:</strong> Clean PvP visibility + outlined ores</li>
+              <li><strong>Auto FPS Tuner:</strong> Sodium, Lithium, FerriteCore &amp; ZGC flags</li>
+              <li>Automatic duplicate mod `.jar` detection and simulation tuning</li>
+              <li>Clean Top-Left FPS, Ping &amp; Coords HUD with zero corner clutter</li>
+            </ul>
+          </div>
+
+          <div class="card feature-card">
+            <h3><span class="feature-icon">3</span> Dual Engine + Modrinth Workshop</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Launch every Java version (1.11.2–26.4) or MINIA Rust Engine (26.3 Vulkan).
+            </p>
+            <ul class="feature-list">
+              <li>Live Modrinth search for Mods, Modpacks (.mrpack), Shaders &amp; Packs</li>
+              <li>In-Game Account Switcher, Simple Voice Chat &amp; Resourcify included</li>
+              <li>Custom animated scenes or uploaded PNG/JPG launcher backgrounds</li>
+              <li>1-click Join directly into <span class="font-mono">play.minemc.sbs</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dedicated Platform Downloads Section (Windows Live + Android/iOS Coming Soon) -->
+    <section class="section" id="downloads">
+      <div class="container">
+        <div class="section-header">
+          <span class="pill" style="margin-bottom: 10px">MINIA Launcher Releases</span>
+          <h2>Download MINIA Launcher</h2>
+          <p>
+            Select your platform below. Windows PC Setup Installer is available live now — mobile builds are on the way.
+          </p>
+        </div>
+
+        <div class="grid-3">
+          <!-- Windows PC -->
+          <div class="card"
+            style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;border-color:var(--border-accent)">
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+                <span class="pill" style="font-size:11px">Available Now</span>
+                <span class="font-mono" style="font-size:11.5px;color:var(--accent-bright)">v1.0.0 • x64</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <span
+                  style="width:44px;height:44px;border-radius:12px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.45);display:inline-flex;align-items:center;justify-content:center;color:#38bdf8;flex-shrink:0">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path
+                      d="M2 3.5L10.8 2.3V11H2V3.5ZM11.8 2.15L22 0.75V11H11.8V2.15ZM2 12H10.8V20.7L2 19.5V12ZM11.8 12H22V22.25L11.8 20.85V12Z" />
+                  </svg>
+                </span>
+                <h3 style="font-size:21px;font-weight:900;color:#fff">Windows 10 / 11</h3>
+              </div>
+              <p style="font-size:13.5px;color:#cbd5e1;margin-top:10px">
+                Full Java Edition (1.11–26.4) + MINIA Rust Engine, Modrinth workshop, Nametag Skin Search &amp;
+                Multiplayer Capes.
+              </p>
+              <ul class="feature-list">
+                <li>File: <strong class="font-mono">MINIA-Launcher-Setup-1.0.0.exe</strong></li>
+                <li>Size: 127.2 MB • Auto Java 8 / 21 / 25</li>
+              </ul>
+            </div>
+            <a href="./downloads/MINIA-Launcher-Setup-1.0.0.exe?v=1.0.8" download="MINIA-Launcher-Setup-1.0.0.exe"
+              class="btn-primary" style="width:100%">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M2 3.5L10.8 2.3V11H2V3.5ZM11.8 2.15L22 0.75V11H11.8V2.15ZM2 12H10.8V20.7L2 19.5V12ZM11.8 12H22V22.25L11.8 20.85V12Z" />
+              </svg>
+              Download for Windows (.exe)
+            </a>
+          </div>
+
+          <!-- Android Mobile -->
+          <div class="card"
+            style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;opacity:0.88">
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+                <span class="pill"
+                  style="font-size:11px;border-color:rgba(251,191,36,0.5);background:rgba(251,191,36,0.12);color:#fde68a">
+                  Coming Soon
+                </span>
+                <span class="font-mono" style="font-size:11.5px;color:var(--muted)">APK</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <span
+                  style="width:44px;height:44px;border-radius:12px;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.45);display:inline-flex;align-items:center;justify-content:center;color:#4ade80;flex-shrink:0">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path
+                      d="M17.523 15.3414C16.9535 15.3414 16.4918 14.8797 16.4918 14.3102C16.4918 13.7407 16.9535 13.279 17.523 13.279C18.0925 13.279 18.5542 13.7407 18.5542 14.3102C18.5542 14.8797 18.0925 15.3414 17.523 15.3414ZM6.477 15.3414C5.9075 15.3414 5.4458 14.8797 5.4458 14.3102C5.4458 13.7407 5.9075 13.279 6.477 13.279C7.0465 13.279 7.5082 13.7407 7.5082 14.3102C7.5082 14.8797 7.0465 15.3414 6.477 15.3414ZM17.8825 11.1795L19.9395 7.6167C20.0598 7.4083 19.9884 7.1419 19.78 7.0216C19.5716 6.9013 19.3052 6.9727 19.1849 7.1811L17.1014 10.7897C15.5426 10.0785 13.8165 9.6815 12 9.6815C10.1835 9.6815 8.4574 10.0785 6.8986 10.7897L4.8151 7.1811C4.6948 6.9727 4.4284 6.9013 4.22 7.0216C4.0116 7.1419 3.9402 7.4083 4.0605 7.6167L6.1175 11.1795C2.7351 13.0209 0.4227 16.4332 0.145 20.435H23.855C23.5773 16.4332 21.2649 13.0209 17.8825 11.1795Z" />
+                  </svg>
+                </span>
+                <h3 style="font-size:21px;font-weight:900;color:#fff">Android Mobile</h3>
+              </div>
+              <p style="font-size:13.5px;color:#cbd5e1;margin-top:10px">
+                MINIA Launcher Android edition with touch controls, mobile FPS optimization &amp; custom skin sync.
+              </p>
+              <ul class="feature-list">
+                <li>Optimized for low-end &amp; mid-range Android phones</li>
+                <li>Release status: Currently in development</li>
+              </ul>
+            </div>
+            <button type="button" disabled class="btn-secondary" style="width:100%;cursor:not-allowed;opacity:0.75">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M17.523 15.3414C16.9535 15.3414 16.4918 14.8797 16.4918 14.3102C16.4918 13.7407 16.9535 13.279 17.523 13.279C18.0925 13.279 18.5542 13.7407 18.5542 14.3102C18.5542 14.8797 18.0925 15.3414 17.523 15.3414ZM6.477 15.3414C5.9075 15.3414 5.4458 14.8797 5.4458 14.3102C5.4458 13.7407 5.9075 13.279 6.477 13.279C7.0465 13.279 7.5082 13.7407 7.5082 14.3102C7.5082 14.8797 7.0465 15.3414 6.477 15.3414ZM17.8825 11.1795L19.9395 7.6167C20.0598 7.4083 19.9884 7.1419 19.78 7.0216C19.5716 6.9013 19.3052 6.9727 19.1849 7.1811L17.1014 10.7897C15.5426 10.0785 13.8165 9.6815 12 9.6815C10.1835 9.6815 8.4574 10.0785 6.8986 10.7897L4.8151 7.1811C4.6948 6.9727 4.4284 6.9013 4.22 7.0216C4.0116 7.1419 3.9402 7.4083 4.0605 7.6167L6.1175 11.1795C2.7351 13.0209 0.4227 16.4332 0.145 20.435H23.855C23.5773 16.4332 21.2649 13.0209 17.8825 11.1795Z" />
+              </svg>
+              Android APK — Coming Soon
+            </button>
+          </div>
+
+          <!-- iOS -->
+          <div class="card"
+            style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;opacity:0.88">
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+                <span class="pill"
+                  style="font-size:11px;border-color:rgba(56,189,248,0.45);background:rgba(56,189,248,0.12);color:#7dd3fc">
+                  Coming Soon
+                </span>
+                <span class="font-mono" style="font-size:11.5px;color:var(--muted)">iOS / iPadOS</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px">
+                <span
+                  style="width:44px;height:44px;border-radius:12px;background:rgba(248,250,252,0.1);border:1px solid rgba(248,250,252,0.28);display:inline-flex;align-items:center;justify-content:center;color:#f8fafc;flex-shrink:0">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path
+                      d="M18.71 19.5C17.88 20.74 17 21.95 15.66 21.97C14.32 22 13.89 21.18 12.37 21.18C10.84 21.18 10.37 21.95 9.1 22C7.79 22.05 6.8 20.68 5.96 19.47C4.25 17 2.94 12.45 4.7 9.39C5.57 7.87 7.13 6.91 8.82 6.88C10.1 6.86 11.32 7.75 12.1 7.75C12.89 7.75 14.37 6.68 15.92 6.84C16.57 6.87 18.39 7.1 19.56 8.82C19.47 8.88 17.39 10.1 17.41 12.63C17.44 15.65 20.06 16.66 20.09 16.67C20.06 16.74 19.67 18.11 18.71 19.5ZM13 3.5C13.73 2.67 14.94 2.04 15.94 2C16.07 3.17 15.6 4.35 14.9 5.19C14.21 6.04 13.07 6.7 11.95 6.61C11.8 5.46 12.36 4.26 13 3.5Z" />
+                  </svg>
+                </span>
+                <h3 style="font-size:21px;font-weight:900;color:#fff">iOS (iPhone &amp; iPad)</h3>
+              </div>
+              <p style="font-size:13.5px;color:#cbd5e1;margin-top:10px">
+                Future iOS companion &amp; mobile MINIA Launcher build designed for iPhone and iPad players.
+              </p>
+              <ul class="feature-list">
+                <li>Synced MINIA Cosmetics, Capes &amp; Store</li>
+                <li>Release status: Planned / Coming Soon</li>
+              </ul>
+            </div>
+            <button type="button" disabled class="btn-secondary" style="width:100%;cursor:not-allowed;opacity:0.75">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M18.71 19.5C17.88 20.74 17 21.95 15.66 21.97C14.32 22 13.89 21.18 12.37 21.18C10.84 21.18 10.37 21.95 9.1 22C7.79 22.05 6.8 20.68 5.96 19.47C4.25 17 2.94 12.45 4.7 9.39C5.57 7.87 7.13 6.91 8.82 6.88C10.1 6.86 11.32 7.75 12.1 7.75C12.89 7.75 14.37 6.68 15.92 6.84C16.57 6.87 18.39 7.1 19.56 8.82C19.47 8.88 17.39 10.1 17.41 12.63C17.44 15.65 20.06 16.66 20.09 16.67C20.06 16.74 19.67 18.11 18.71 19.5ZM13 3.5C13.73 2.67 14.94 2.04 15.94 2C16.07 3.17 15.6 4.35 14.9 5.19C14.21 6.04 13.07 6.7 11.95 6.61C11.8 5.46 12.36 4.26 13 3.5Z" />
+              </svg>
+              iOS Build — Coming Soon
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Player Reviews Section (Launcher & MineMC Server) -->
+    <section class="section section-alt" id="reviews">
+      <div class="container">
+        <div class="section-header">
+          <span class="pill"
+            style="margin-bottom: 10px; border-color: rgba(251, 191, 36, 0.5); color: #fde68a; background: rgba(251, 191, 36, 0.12)">
+            Community Feedback • Real Player Ratings
+          </span>
+          <h2>Player Reviews</h2>
+          <p>
+            Played on <strong>play.minemc.sbs</strong> or using <strong>MINIA Launcher</strong>? Share your honest
+            rating and read verified player reviews.
+          </p>
+        </div>
+
+        <div class="review-summary-bar card">
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+            <div class="review-big-score" id="review-avg-score">5.0</div>
+            <div>
+              <div style="color:#fbbf24;font-size:18px;letter-spacing:2px" id="review-avg-stars">★★★★★</div>
+              <div style="font-size:13px;color:#cbd5e1" id="review-total-label">Verified community score across MINIA
+                &amp; Mine MC</div>
+            </div>
+          </div>
+          <div class="segmented" id="review-filter-tabs">
+            <button type="button" class="seg-btn active" data-rev-filter="all">All Reviews</button>
+            <button type="button" class="seg-btn" data-rev-filter="launcher">Launcher</button>
+            <button type="button" class="seg-btn" data-rev-filter="server">MineMC Server</button>
+          </div>
+        </div>
+
+        <div class="review-layout">
+          <form class="card" id="review-form" style="display:flex;flex-direction:column;gap:12px">
+            <h3 style="font-size:18px;font-weight:900;color:#fff">Write a Review</h3>
+            <p style="font-size:12.5px;color:var(--muted)">Rate your FPS, skin sync, or Mine MC SMP gameplay.</p>
+
+            <div>
+              <label style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:6px;font-weight:700">Your
+                Rating</label>
+              <div class="star-picker" id="review-star-picker" role="radiogroup" aria-label="Star rating">
+                <button type="button" class="star-btn active" data-star="1">★</button>
+                <button type="button" class="star-btn active" data-star="2">★</button>
+                <button type="button" class="star-btn active" data-star="3">★</button>
+                <button type="button" class="star-btn active" data-star="4">★</button>
+                <button type="button" class="star-btn active" data-star="5">★</button>
+              </div>
+            </div>
+
+            <div class="review-form-row">
+              <input id="rev-ign" class="input-web" placeholder="Minecraft IGN (e.g. Steve)" maxlength="20" required />
+              <select id="rev-target" class="input-web">
+                <option value="both">Launcher + Server</option>
+                <option value="launcher">MINIA Launcher</option>
+                <option value="server">Mine MC Server</option>
+              </select>
+            </div>
+            <input id="rev-title" class="input-web" placeholder="Short Headline (e.g. 300 FPS & Zero Lag!)"
+              maxlength="64" required />
+            <textarea id="rev-comment" class="input-web" rows="3" placeholder="Tell other players what you liked..."
+              maxlength="320" required></textarea>
+
+            <button type="submit" class="btn-primary" style="width:100%">Post Public Review →</button>
+          </form>
+
+          <div class="review-grid" id="reviews-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Support & Donations Section (Fund Launcher + MineMC Server) -->
+    <section class="section" id="donate">
+      <div class="container">
+        <div class="section-header">
+          <span class="pill" style="margin-bottom: 10px">Keep MINIA Free &amp; MineMC 24/7 Online</span>
+          <h2>Support &amp; Donate</h2>
+          <p>
+            Love <strong>MINIA Launcher</strong> or <strong>Mine MC SMP</strong>? Every ₹ rupee helps pay for VPS nodes,
+            high-TPS server hosting, giveaways, and new client features.
+          </p>
+        </div>
+
+        <div class="donate-layout">
+          <div class="card" style="display:flex;flex-direction:column;gap:14px;border-color:rgba(251,191,36,0.38)">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div>
+                <span class="pill"
+                  style="background:rgba(251,191,36,0.14);border-color:rgba(251,191,36,0.5);color:#fde68a;font-size:11px">
+                  FamPay / UPI Direct Support
+                </span>
+                <h3 style="font-size:20px;font-weight:900;color:#fff;margin-top:8px">Choose Support Tier or Custom ₹
+                </h3>
+              </div>
+              <div style="text-align:right">
+                <div style="font-size:11px;color:var(--muted)">Confirmed Community Support</div>
+                <div class="font-mono" style="font-size:20px;font-weight:900;color:var(--accent-bright)"
+                  id="donate-total-raised">₹0+</div>
+              </div>
+            </div>
+
+            <div class="donate-presets" id="donate-presets">
+              <button type="button" class="donate-preset" data-don-amt="50"><strong>₹50</strong><span>☕
+                  Coffee</span></button>
+              <button type="button" class="donate-preset active" data-don-amt="100"><strong>₹100</strong><span>⚡ Server
+                  Boost</span></button>
+              <button type="button" class="donate-preset" data-don-amt="250"><strong>₹250</strong><span>🛡️ Client
+                  Sponsor</span></button>
+              <button type="button" class="donate-preset" data-don-amt="500"><strong>₹500</strong><span>👑 Mythic
+                  Patron</span></button>
+              <button type="button" class="donate-preset" data-don-amt="1000"><strong>₹1,000</strong><span>🔥
+                  Founder</span></button>
+            </div>
+
+            <div class="review-form-row">
+              <input id="don-amount" class="input-web font-mono" type="number" min="10" max="100000" value="100"
+                placeholder="Custom ₹ INR" />
+              <select id="don-cause" class="input-web">
+                <option value="both">Both Launcher &amp; Server</option>
+                <option value="server">Mine MC SMP Hosting</option>
+                <option value="launcher">MINIA Launcher Updates</option>
+              </select>
+            </div>
+
+            <div class="fampay-box">
+              <div style="font-size:12px;font-weight:800;color:#fde68a;text-transform:uppercase">
+                Scan FamPay QR or Tap UPI App
+              </div>
+              <div class="fampay-qr-wrap">
+                <img id="don-qr-img" src="" alt="Donate via FamPay UPI" width="156" height="156"
+                  style="border-radius:10px;background:#fff;padding:6px;display:block" />
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%">
+                <span class="font-mono"
+                  style="font-size:12.5px;color:#34d399;font-weight:700">hussaindarakshaan@fam</span>
+                <button type="button" class="btn-secondary" data-copy-upi="hussaindarakshaan@fam"
+                  style="padding:5px 10px;font-size:11px">
+                  Copy UPI
+                </button>
+              </div>
+              <a id="don-deeplink" href="#" class="btn-gold"
+                style="width:100%;justify-content:center;text-decoration:none;font-size:13px">
+                Donate ₹100 via FamPay / UPI App
+              </a>
+            </div>
+
+            <form id="donate-form" style="display:flex;flex-direction:column;gap:10px">
+              <div class="review-form-row">
+                <input id="don-ign" class="input-web" placeholder="Your IGN or Name" maxlength="20" required />
+                <input id="don-utr" class="input-web font-mono" placeholder="FamPay Ref / UTR Number" maxlength="48"
+                  required />
+              </div>
+              <input id="don-note" class="input-web" placeholder="Shoutout message for Supporters Wall (optional)"
+                maxlength="140" />
+              <button type="submit" class="btn-primary" style="width:100%">
+                I Donated via FamPay — Record My Support
+              </button>
+              <div id="donate-receipt"
+                style="display:none;padding:12px;border-radius:11px;background:rgba(16,185,129,0.12);border:1px solid var(--border-accent);font-size:12.5px">
+              </div>
+            </form>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:14px">
+            <div>
+              <h3 style="font-size:19px;font-weight:900;color:#fff">Where Donations Go</h3>
+              <p style="font-size:13px;color:var(--muted);margin-top:4px">100% reinvested directly into the community
+                ecosystem.</p>
+            </div>
+            <ul class="feature-list" style="margin-top:0">
+              <li><strong>Mine MC SMP Hardware:</strong> Keeps 20 TPS Ryzen nodes, backups &amp; Bedrock crossplay
+                online 24/7</li>
+              <li><strong>MINIA Client Releases:</strong> Code signing, fast CDN mirror &amp; multiplayer skin/cape sync
+                server</li>
+              <li><strong>Community Events:</strong> Weekly PvP tournaments, rank giveaways &amp; season reset prizes
+              </li>
+            </ul>
+
+            <div style="border-top:1px solid var(--border);padding-top:14px">
+              <strong style="font-size:15px;color:#fff;display:block;margin-bottom:10px">Confirmed Supporters
+                Wall</strong>
+              <div class="donors-wall" id="donors-wall"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How to Join Mine MC + Quick Start -->
+    <section class="section section-alt" id="join">
+      <div class="container">
+        <div class="section-header">
+          <h2>How to Join Mine MC in 60 Seconds</h2>
+          <p>Connect from Windows PC (MINIA Launcher or Java Edition) or Mobile/Console Bedrock Edition.</p>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="step-num">1</div>
+            <h3 style="font-size: 16px; margin-bottom: 6px">Option A: MINIA Launcher (Recommended)</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Download <strong>MINIA-Launcher-Setup-1.0.0.exe</strong> above, run the installer, sign in with Microsoft
+              or a local username, and click <strong>Join MineMC Now</strong> on Home.
+            </p>
+          </div>
+          <div class="card">
+            <div class="step-num">2</div>
+            <h3 style="font-size: 16px; margin-bottom: 6px">Option B: Standard Java Edition</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Open <strong>Multiplayer → Add Server</strong> and enter Server Address <strong class="font-mono"
+                style="color: #38bdf8">play.minemc.sbs</strong> (Backup: <span
+                class="font-mono">play.craftsmp.fun</span>).
+            </p>
+          </div>
+          <div class="card">
+            <div class="step-num">3</div>
+            <h3 style="font-size: 16px; margin-bottom: 6px">Option C: Bedrock / PE / Console</h3>
+            <p style="font-size: 13.5px; color: var(--muted)">
+              Go to <strong>Servers → Add Server</strong>, set Server Address to <strong class="font-mono"
+                style="color: #fbbf24">play.minemc.sbs</strong> and Port to <strong class="font-mono"
+                style="color: #fbbf24">25548</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div style="display: inline-flex; align-items: center; gap: 9px; margin-bottom: 8px">
+        <img src="./assets/minex-avatar.webp" alt="MINE X aka DARAKSHAAN" width="24" height="24"
+          style="border-radius: 50%; object-fit: cover" />
+        <span>MINIA Launcher (<strong>Windows 10/11 Only</strong>) • Made by <strong style="color: #fde68a">MINE X aka
+            DARAKSHAAN</strong></span>
+      </div>
+      <div>
+        Java IP: <span class="font-mono" style="color: var(--accent-bright)">play.minemc.sbs</span> • Bedrock Port:
+        <span class="font-mono" style="color: #fbbf24">25548</span> • <a href="https://discord.gg/jHCTJnjBM9"
+          target="_blank" rel="noopener noreferrer" style="color: #a5b4fc; text-decoration: none">Discord</a> • <a
+          href="https://www.youtube.com/@MINEX299" target="_blank" rel="noopener noreferrer"
+          style="color: #fca5a5; text-decoration: none">YouTube</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Shopping Cart & FamPay UPI Checkout Drawer -->
+  <div class="drawer-backdrop" id="cart-drawer">
+    <div class="cart-drawer">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <strong style="font-size: 18px">MINIA × MineMC Checkout</strong>
+        <button type="button" id="close-cart-btn" class="btn-secondary" style="padding: 6px 12px; font-size: 12px">
+          Close ✕
+        </button>
+      </div>
+
+      <div id="cart-items" style="display: flex; flex-direction: column; gap: 10px"></div>
+
+      <div style="
             padding: 14px;
             border-radius: 14px;
             background: rgba(16, 185, 129, 0.08);
@@ -747,93 +807,100 @@
             display: flex;
             flex-direction: column;
             gap: 10px;
-          "
-        >
-          <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 16px">
-            <span>Payable Total</span>
-            <span id="cart-total" class="font-mono" style="color: var(--accent-bright)">₹0</span>
-          </div>
+          ">
+        <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 16px">
+          <span>Payable Total</span>
+          <span id="cart-total" class="font-mono" style="color: var(--accent-bright)">₹0</span>
+        </div>
 
-          <!-- FamPay UPI Instant Payment Panel -->
-          <div id="fampay-box" class="fampay-box" style="display: none">
-            <div style="font-size:12px;font-weight:800;color:#fde68a;letter-spacing:0.04em;text-transform:uppercase">
-              Step 1: Pay via FamPay / Any UPI App
-            </div>
-            <div class="fampay-qr-wrap">
-              <img id="fampay-qr-img" src="" alt="FamPay UPI QR" width="164" height="164" style="border-radius:10px;background:#fff;padding:6px;display:block" />
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%">
-              <span class="font-mono" style="font-size:12px;color:#34d399;font-weight:700">hussaindarakshaan@fam</span>
-              <button type="button" class="btn-secondary" data-copy-upi="hussaindarakshaan@fam" style="padding:5px 10px;font-size:11px">
-                Copy
-              </button>
-            </div>
-            <a id="fampay-deeplink" href="#" class="btn-gold" style="width:100%;justify-content:center;text-decoration:none;font-size:12.5px">
-              Open FamPay / UPI App to Pay
-            </a>
+        <!-- FamPay UPI Instant Payment Panel -->
+        <div id="fampay-box" class="fampay-box" style="display: none">
+          <div style="font-size:12px;font-weight:800;color:#fde68a;letter-spacing:0.04em;text-transform:uppercase">
+            Step 1: Pay via FamPay / Any UPI App
           </div>
-
-          <div style="font-size:12px;font-weight:800;color:var(--accent-bright);letter-spacing:0.04em;text-transform:uppercase;margin-top:2px">
-            Step 2: Enter Minecraft Details &amp; UTR
+          <div class="fampay-qr-wrap">
+            <img id="fampay-qr-img" src="" alt="FamPay UPI QR" width="164" height="164"
+              style="border-radius:10px;background:#fff;padding:6px;display:block" />
           </div>
-          <input id="buyer-ign" class="input-web" placeholder="Your Minecraft Username (e.g. Steve)" maxlength="16" />
-          <input id="buyer-email" class="input-web" type="email" placeholder="Delivery Email (optional receipt)" />
-          <input id="buyer-utr" class="input-web" placeholder="12-Digit FamPay / UPI Ref (UTR) Number" maxlength="48" />
-
-          <button type="button" id="checkout-btn" class="btn-primary" style="width: 100%">
-            I Paid on FamPay — Submit for Confirmation
-          </button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%">
+            <span class="font-mono" style="font-size:12px;color:#34d399;font-weight:700">hussaindarakshaan@fam</span>
+            <button type="button" class="btn-secondary" data-copy-upi="hussaindarakshaan@fam"
+              style="padding:5px 10px;font-size:11px">
+              Copy
+            </button>
+          </div>
+          <a id="fampay-deeplink" href="#" class="btn-gold"
+            style="width:100%;justify-content:center;text-decoration:none;font-size:12.5px">
+            Open FamPay / UPI App to Pay
+          </a>
         </div>
 
         <div
-          id="checkout-receipt"
-          style="
+          style="font-size:12px;font-weight:800;color:var(--accent-bright);letter-spacing:0.04em;text-transform:uppercase;margin-top:2px">
+          Step 2: Enter Minecraft Details &amp; UTR
+        </div>
+        <input id="buyer-ign" class="input-web" placeholder="Your Minecraft Username (e.g. Steve)" maxlength="16" />
+        <input id="buyer-email" class="input-web" type="email" placeholder="Delivery Email (optional receipt)" />
+        <input id="buyer-utr" class="input-web" placeholder="12-Digit FamPay / UPI Ref (UTR) Number" maxlength="48" />
+
+        <button type="button" id="checkout-btn" class="btn-primary" style="width: 100%">
+          I Paid on FamPay — Submit for Confirmation
+        </button>
+      </div>
+
+      <div id="checkout-receipt" style="
             display: none;
             padding: 14px;
             border-radius: 12px;
             background: rgba(56, 189, 248, 0.12);
             border: 1px solid rgba(56, 189, 248, 0.45);
             font-size: 12.5px;
-          "
-        ></div>
-      </div>
+          "></div>
     </div>
+  </div>
 
-    <!-- Instagram / YouTube Style Fixed Bottom Mobile Navbar -->
-    <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
-      <a href="#hero" class="mbn-item active" data-mbn="hero">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>
-        </svg>
-        <span>Home</span>
-      </a>
-      <a href="#ranks" class="mbn-item" data-mbn="ranks">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7z"/>
-        </svg>
-        <span>Store</span>
-      </a>
-      <a href="#reviews" class="mbn-item" data-mbn="reviews">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-        </svg>
-        <span>Reviews</span>
-      </a>
-      <a href="#donate" class="mbn-item" data-mbn="donate">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-        </svg>
-        <span>Donate</span>
-      </a>
-      <a href="#downloads" class="mbn-item" data-mbn="downloads">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="7 10 12 15 17 10"/>
-          <line x1="12" y1="15" x2="12" y2="3"/>
-        </svg>
-        <span>Get App</span>
-      </a>
-    </nav>
+  <!-- Instagram / YouTube Style Fixed Bottom Mobile Navbar -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <a href="#hero" class="mbn-item active" data-mbn="hero">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
+      </svg>
+      <span>Home</span>
+    </a>
+    <a href="#ranks" class="mbn-item" data-mbn="ranks">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7z" />
+      </svg>
+      <span>Store</span>
+    </a>
+    <a href="#reviews" class="mbn-item" data-mbn="reviews">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon
+          points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+      </svg>
+      <span>Reviews</span>
+    </a>
+    <a href="#donate" class="mbn-item" data-mbn="donate">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path
+          d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+      </svg>
+      <span>Donate</span>
+    </a>
+    <a href="#downloads" class="mbn-item" data-mbn="downloads">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="7 10 12 15 17 10" />
+        <line x1="12" y1="15" x2="12" y2="3" />
+      </svg>
+      <span>Get App</span>
+    </a>
+  </nav>
 
     <div id="toast" class="toast"></div>
     <script src="./app.js?v=20261222"></script>
