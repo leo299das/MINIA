@@ -22,6 +22,11 @@ const MOD_CATEGORIES = [
   { id: 'optimization', label: 'FPS & Optimization' },
   { id: 'utility', label: 'Utility & QoL' },
   { id: 'adventure', label: 'Adventure' },
+  { id: 'equipment', label: 'Combat & Equipment' },
+  { id: 'magic', label: 'Magic' },
+  { id: 'technology', label: 'Technology' },
+  { id: 'storage', label: 'Storage' },
+  { id: 'mobs', label: 'Mobs' },
   { id: 'worldgen', label: 'World Gen' },
   { id: 'decoration', label: 'Decoration' }
 ];
@@ -71,12 +76,14 @@ export default function ModsPage({
 }) {
   const [activeTab, setActiveTab] = useState('mod'); // mod | modpack | resourcepack | shader | installed
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('optimization');
+  const [category, setCategory] = useState('');
   const [sort, setSort] = useState('downloads');
   const [filterByProfile, setFilterByProfile] = useState(true);
 
   const [results, setResults] = useState([]);
+  const [totalHits, setTotalHits] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [installingId, setInstallingId] = useState(null);
   const [installedIds, setInstalledIds] = useState({});
   const [mrpackProgress, setMrpackProgress] = useState(null);
@@ -145,9 +152,10 @@ export default function ModsPage({
     notify(`${variant.enabled ? 'Disabled' : 'Enabled'} ${variant.name}`, 'info');
   };
 
-  const doSearch = useCallback(async () => {
+  const doSearch = useCallback(async (offset = 0, append = false) => {
     if (activeTab === 'installed') return;
-    setLoading(true);
+    if (append) setLoadingMore(true);
+    else setLoading(true);
     try {
       const targetProf = effectiveTargetProfile;
       const shouldFilter = filterByProfile && targetProf && !isProfileRust(targetProf);
@@ -161,13 +169,17 @@ export default function ModsPage({
             : '',
         category: category,
         sort,
-        limit: 24
+        limit: 24,
+        offset
       });
-      setResults(res?.hits || []);
+      const hits = res?.hits || [];
+      setTotalHits(res?.total_hits || hits.length);
+      setResults((prev) => (append ? [...prev, ...hits] : hits));
     } catch (err) {
       notify(err.message, 'error');
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   }, [activeTab, query, filterByProfile, effectiveTargetProfile, category, sort, notify]);
 
@@ -175,7 +187,7 @@ export default function ModsPage({
     if (activeTab === 'installed') return;
     clearTimeout(searchDebounceRef.current);
     searchDebounceRef.current = setTimeout(() => {
-      doSearch();
+      doSearch(0, false);
     }, 240);
     return () => clearTimeout(searchDebounceRef.current);
   }, [activeTab, query, category, sort, filterByProfile, effectiveTargetProfile?.id, doSearch]);
@@ -297,7 +309,7 @@ export default function ModsPage({
                 key={t.id}
                 onClick={() => {
                   setActiveTab(t.id);
-                  setCategory(t.id === 'mod' ? 'optimization' : '');
+                  setCategory('');
                 }}
                 className={`segmented-btn ${active ? 'active' : ''}`}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
@@ -577,11 +589,43 @@ export default function ModsPage({
               Searching Modrinth...
             </div>
           ) : results.length === 0 ? (
-            <div className="glass-card" style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>
-              No results found. Try clearing your query or unchecking version match.
+            <div className="glass-card" style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+              <div>
+                No {activeTab}s matched {filterByProfile && effectiveTargetProfile ? `Minecraft ${effectiveTargetProfile.version}` : 'your search'}.
+              </div>
+              {filterByProfile && (
+                <button
+                  type="button"
+                  className="btn-accent"
+                  onClick={() => {
+                    setFilterByProfile(false);
+                    setCategory('');
+                  }}
+                >
+                  Show All Minecraft Versions &amp; Categories
+                </button>
+              )}
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 14 }}>
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-muted)', padding: '0 4px' }}>
+                <span>
+                  Showing <strong style={{ color: '#e2e8f0' }}>{results.length}</strong> of{' '}
+                  <strong style={{ color: '#e2e8f0' }}>{totalHits.toLocaleString()}</strong> results
+                </span>
+                {filterByProfile && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ padding: '4px 10px', fontSize: 11.5 }}
+                    onClick={() => setFilterByProfile(false)}
+                  >
+                    Show All Versions
+                  </button>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 14 }}>
               {results.map((hit) => {
                 const isInstalling = installingId === hit.project_id;
                 const isDone = Boolean(installedIds[hit.project_id]);
@@ -711,7 +755,28 @@ export default function ModsPage({
                 </div>
                 );
               })}
-            </div>
+              </div>
+
+              {results.length < totalHits && (
+                <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 6 }}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={loadingMore}
+                    onClick={() => doSearch(results.length, true)}
+                    style={{ padding: '10px 24px', fontSize: 13 }}
+                  >
+                    {loadingMore ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" /> Loading More...
+                      </>
+                    ) : (
+                      `Load More (${(totalHits - results.length).toLocaleString()} remaining)`
+                    )}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </>
       ) : (

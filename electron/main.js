@@ -83,8 +83,8 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 780,
-    minWidth: 1060,
-    minHeight: 680,
+    minWidth: 640,
+    minHeight: 520,
     frame: false,
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     backgroundColor: '#090d12',
@@ -93,6 +93,16 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false
+    }
+  });
+
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'F11') {
+      event.preventDefault();
+      mainWindow.setFullScreen(!mainWindow.isFullScreen());
+    } else if (input.type === 'keyDown' && input.key === 'F5') {
+      event.preventDefault();
+      mainWindow.webContents.reload();
     }
   });
 
@@ -592,10 +602,16 @@ function registerIpcHandlers() {
 
   ipcMain.handle('fps:installPack', async (_, { profileId, slugs }) => {
     const profile = getProfileById(profileId);
+    if (profile.edition === 'rust' || profile.loader === 'minia-rust') {
+      throw new Error('MINIA Rust Edition includes native GPU rendering; switch to a Java Fabric profile to install .jar FPS mods.');
+    }
     const instanceDir = store.getProfileGameDir(profile);
     return await installFpsBoostPack({
       mcVersion: profile.version,
-      loader: profile.loader || 'fabric',
+      loader:
+        !profile.loader || profile.loader === 'vanilla' || profile.loader === 'horizon' || profile.loader === 'minia-native'
+          ? 'fabric'
+          : profile.loader,
       instanceDir,
       slugs,
       onProgress: (p) => sendToUI('fps:progress', p)

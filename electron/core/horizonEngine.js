@@ -71,6 +71,7 @@ function rebrandRustExecutable(srcExePath, dstExePath) {
     ['HorizonLudovic', ' MINIA Ludovic'],
     ['\x09/horizon)', '\x09/minia-r)'],
     ['Horizon \u2014 Minecraft', ' MINIA  \u2014 Minecraft'],
+    ['I Horizon I', 'I  MINIA  I'],
     ['Horizon renderer:', 'MINIA Gfx Engine:'],
     ['Horizon graphics', 'MINIA   graphics'],
     ['Horizon Settings', 'MINIA   Settings'],
@@ -242,7 +243,7 @@ async function getHorizonReleaseInfo() {
   };
 }
 
-const REBRAND_VERSION = '5';
+const REBRAND_VERSION = '6';
 
 function ensureRebrandedBinary(horizonDir) {
   const found = findHorizonExecutables(horizonDir);
@@ -647,6 +648,7 @@ public class MiniaWinBrand {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr LoadImageW(IntPtr hInst, string name, uint type, int cx, int cy, uint load);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool SetWindowTextW(IntPtr hWnd, string text);
   [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern IntPtr SendMessageW(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
   [DllImport("user32.dll", EntryPoint="SetClassLongPtrW")] public static extern IntPtr SetClassLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
@@ -655,7 +657,7 @@ public class MiniaWinBrand {
     EnumWindows((hwnd, lp) => {
       uint pid = 0;
       GetWindowThreadProcessId(hwnd, out pid);
-      if (pid == targetPid && IsWindowVisible(hwnd)) list.Add(hwnd);
+      if (pid == targetPid) list.Add(hwnd);
       return true;
     }, IntPtr.Zero);
     return list;
@@ -671,7 +673,10 @@ if ('${icoPath}' -ne '' -and (Test-Path '${icoPath}')) {
     $dLg = New-Object System.Drawing.Icon('${icoPath}', 32, 32)
     $icoSm = $dSm.Handle
     $icoLg = $dLg.Handle
-  } catch {}
+  } catch {
+    $icoSm = [MiniaWinBrand]::LoadImageW([IntPtr]::Zero, '${icoPath}', 1, 16, 16, 0x0010)
+    $icoLg = [MiniaWinBrand]::LoadImageW([IntPtr]::Zero, '${icoPath}', 1, 32, 32, 0x0010)
+  }
 }
 while ($true) {
   $proc = Get-Process -Id $pidTarget -ErrorAction SilentlyContinue
@@ -688,7 +693,7 @@ while ($true) {
       if ([IntPtr]::Size -eq 8) { [MiniaWinBrand]::SetClassLongPtr64($hwnd, -14, $icoLg) | Out-Null }
     }
   }
-  Start-Sleep -Milliseconds 450
+  Start-Sleep -Milliseconds 200
 }
 `;
     const encoded = Buffer.from(psScript, 'utf16le').toString('base64');

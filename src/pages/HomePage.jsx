@@ -133,17 +133,7 @@ export default function HomePage({
   const quickProfiles = (state.profiles || []).slice(0, 4);
 
   return (
-    <div
-      className="animate-page"
-      style={{
-        display: 'grid',
-        gridTemplateColumns: '275px minmax(0, 1.35fr) 295px',
-        gap: 15,
-        height: '100%',
-        minHeight: 0,
-        alignItems: 'stretch'
-      }}
-    >
+    <div className="animate-page home-arena-grid">
       {/* COLUMN 1: Tall 3D Character Pedestal (Unique to MINIA) */}
       <div
         className="minia-pedestal"
@@ -460,7 +450,7 @@ export default function HomePage({
       </div>
 
       {/* COLUMN 3: Right Rail — Official MineMC Partner + Market + FPS */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+      <div className="home-arena-rail-right" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
         {/* Official Partner Server Card with MineMC Logo */}
         <div
           className="glass-card"
